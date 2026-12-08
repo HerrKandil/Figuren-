@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Ein Mathe-Übungstrainer für Schülerinnen und Schüler zu Umfang und Flächeninhalt. Man rechnet Aufgaben zu Quadrat, Rechteck, Dreieck, Parallelogramm, Trapez und Kreis, in einem Profi-Modus mit Termen und zu zusammengesetzten Figuren. Blaue gezeichnete Figuren mit beschrifteten Seiten, Sterne und freischaltbare Level. Geometrie-Lernspiel, Flächen-Quiz.">
 
 <style>
-:root{--blue:#2563eb;--dark:#1e293b;--green:#16a34a;--red:#dc2626;--bg:#f1f5f9;--gold:#f59e0b;--muted:#64748b}
+:root{--blue:#47627d;--dark:#1f2933;--green:#4f7a5e;--red:#a63d32;--bg:#eef0f2;--gold:#c08a2e;--muted:#64748b}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--dark);-webkit-tap-highlight-color:transparent}
 button{font-family:inherit;cursor:pointer}
@@ -40,13 +40,13 @@ h1{font-size:30px;margin:8px 0 2px;text-align:center;user-select:none}
 .q{font-size:20px;font-weight:650;margin:2px 0 8px}
 .note{color:var(--muted);font-size:15px;margin:-4px 0 6px}
 .fig{width:100%;max-height:300px;display:block}
-.shape{fill:#dbeafe;stroke:#1e3a8a;stroke-width:2.5;stroke-linejoin:round}
-.thin{stroke:#1e3a8a;stroke-width:1.5;stroke-dasharray:4 4;fill:none;opacity:.6}
-.grid{stroke:#60a5fa;stroke-width:1.2}
+.shape{fill:#e4e8ec;stroke:#3a4a5c;stroke-width:2.5;stroke-linejoin:round}
+.thin{stroke:#3a4a5c;stroke-width:1.5;stroke-dasharray:4 4;fill:none;opacity:.6}
+.grid{stroke:#9aa7b4;stroke-width:1.2}
 .hline{stroke:var(--red);stroke-width:2;stroke-dasharray:6 4}
-.lbl{font:650 15px -apple-system,system-ui,sans-serif;fill:#1e3a8a;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+.lbl{font:650 15px -apple-system,system-ui,sans-serif;fill:#2c3b4a;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
 .hl{font:650 15px -apple-system,system-ui,sans-serif;fill:var(--red);paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
-.ra{fill:none;stroke:#1e3a8a;stroke-width:1.5}
+.ra{fill:none;stroke:#3a4a5c;stroke-width:1.5}
 .row{display:flex;gap:8px;align-items:center;margin-top:10px}
 .row input{flex:1;min-width:0;font-size:24px;padding:12px 14px;border:2px solid #cbd5e1;border-radius:14px;outline:none}
 .row input:focus{border-color:var(--blue)}
@@ -62,16 +62,16 @@ h1{font-size:30px;margin:8px 0 2px;text-align:center;user-select:none}
 .btn.sec{background:#e2e8f0;color:var(--dark);flex:0 0 auto;padding:14px 18px}
 .btn.go{background:var(--green)}
 .fb{margin-top:12px;border-radius:14px;padding:12px 14px;font-size:17px;font-weight:600;display:none}
-.fb.ok{display:block;background:#dcfce7;color:#14532d}
-.fb.bad{display:block;background:#fee2e2;color:#7f1d1d}
-.fb.info{display:block;background:#e0f2fe;color:#0c4a6e}
+.fb.ok{display:block;background:#e3ece5;color:#2f4a37}
+.fb.bad{display:block;background:#f3e3e0;color:#6b2a22}
+.fb.info{display:block;background:#e5eaef;color:#2c3b4a}
 .sol{font-weight:500;margin-top:6px;font-size:16px;line-height:1.5}
 .res{text-align:center;padding:24px 16px}
 .res .big{font-size:56px;color:var(--gold);letter-spacing:6px}
 .res h2{margin:8px 0}
 .res .btn{display:block;width:100%;margin-top:10px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;display:none}
-.streak{color:#ea580c}
+.streak{color:#a8642a}
 </style>
 </head>
 <body>
@@ -168,8 +168,8 @@ function figTrap(a, c, o1, h, la, lb, lc, ld, lh) {
 function figCircle(useD, lbl) {
   const R = 85, cy = CY - 5;
   const line = useD ? dash(CX - R, cy, CX + R, cy, 'ra') : dash(CX, cy, CX + R, cy, 'ra');
-  return svg(`<circle cx="${CX}" cy="${cy}" r="${R}" class="shape"/>` + `<line x1="${useD ? CX - R : CX}" y1="${cy}" x2="${CX + R}" y2="${cy}" stroke="#1e3a8a" stroke-width="2.5"/>` +
-    `<circle cx="${CX}" cy="${cy}" r="3.5" fill="#1e3a8a"/>` + L(useD ? CX : CX + R / 2, cy - 14, lbl));
+  return svg(`<circle cx="${CX}" cy="${cy}" r="${R}" class="shape"/>` + `<line x1="${useD ? CX - R : CX}" y1="${cy}" x2="${CX + R}" y2="${cy}" stroke="#3a4a5c" stroke-width="2.5"/>` +
+    `<circle cx="${CX}" cy="${cy}" r="3.5" fill="#3a4a5c"/>` + L(useD ? CX : CX + R / 2, cy - 14, lbl));
 }
 function figL(W, H, w, h) {
   const s = sc(W, H, 200, 150), Wp = W * s, Hp = H * s, wp = w * s, hp = h * s, x0 = CX - Wp / 2, y0 = CY - Hp / 2;
@@ -217,14 +217,14 @@ function gridLines(x0, y0, W, H, s) {
 function figGrid(W, H, labels) {
   const s = sc(W, H, 220, 160), x0 = CX - W * s / 2, y0 = CY - H * s / 2 - 6;
   return svg(poly([[x0, y0], [x0 + W * s, y0], [x0 + W * s, y0 + H * s], [x0, y0 + H * s]]) + gridLines(x0, y0, W, H, s) +
-    `<rect x="${x0}" y="${y0}" width="${W * s}" height="${H * s}" fill="none" stroke="#1e3a8a" stroke-width="2.5"/>` +
+    `<rect x="${x0}" y="${y0}" width="${W * s}" height="${H * s}" fill="none" stroke="#3a4a5c" stroke-width="2.5"/>` +
     (labels ? L(CX, y0 + H * s + 18, `a = ${W} cm`) + L(x0 + W * s + 10, y0 + H * s / 2, `b = ${H} cm`, 'start') : ''));
 }
 function figRTriGrid(a, b) {
   const s = sc(a, b, 220, 160), x0 = CX - a * s / 2, y0 = CY - b * s / 2 - 6, W = a * s, H = b * s;
   return svg(`<rect x="${x0}" y="${y0}" width="${W}" height="${H}" fill="#f8fafc" class="thin"/>` +
-    `<polygon points="${x0},${y0 + H} ${x0 + W},${y0 + H} ${x0},${y0}" fill="#bfdbfe" stroke="none"/>` + gridLines(x0, y0, a, b, s) +
-    `<polygon points="${x0},${y0 + H} ${x0 + W},${y0 + H} ${x0},${y0}" fill="none" stroke="#1e3a8a" stroke-width="2.5" stroke-linejoin="round"/>` +
+    `<polygon points="${x0},${y0 + H} ${x0 + W},${y0 + H} ${x0},${y0}" fill="#d3dae1" stroke="none"/>` + gridLines(x0, y0, a, b, s) +
+    `<polygon points="${x0},${y0 + H} ${x0 + W},${y0 + H} ${x0},${y0}" fill="none" stroke="#3a4a5c" stroke-width="2.5" stroke-linejoin="round"/>` +
     ra(x0, y0 + H, 1, -1) + L(x0 + W / 2, y0 + H + 18, `a = ${a} cm`) + L(x0 - 10, y0 + H / 2, `b = ${b} cm`, 'end'));
 }
 function figTriSides(a, b, c) {
