@@ -73,6 +73,16 @@ h1{font-size:30px;margin:8px 0 2px;text-align:center;user-select:none}
 .res .btn{display:block;width:100%;margin-top:10px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;display:none}
 .streak{color:#a8642a}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.ch{padding:16px 8px;font-size:19px;font-weight:700;border-radius:14px;border:2px solid #cbd5e1;background:#f8fafc;color:var(--dark);line-height:1.2}
+.ch.right{background:var(--green);border-color:var(--green);color:#fff}
+.ch.wrong{background:#f3e3e0;border-color:var(--red);color:#6b2a22;text-decoration:line-through}
+.flash{min-height:330px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;cursor:pointer;user-select:none}
+.flash .big{font-size:34px;font-weight:800;margin:6px 0}
+.flash .txt{font-size:19px;line-height:1.5;max-width:520px}
+.flash .hint{color:var(--muted);font-size:15px;margin-top:14px}
+.flash.back{background:#f4f7f5;border:3px solid var(--green)}
+.mode.new{border-color:#7c9cb8}
 </style>
 </head>
 <body>
@@ -101,7 +111,10 @@ const br = t => ((t[0] && (t[1] || t[2])) || (t[1] && t[2]) ? '(' + tStr(t) + ')
 function lin() { const m = rnd(1, 9); const k = rnd(0, 4) === 0 ? 0 : rnd(1, 12); return [k, m, 0]; }
 
 function parseNum(raw) {
-  const m = raw.replace(/\s/g, '').match(/-?\d+(?:[.,]\d+)?/);
+  raw = raw.replace(/\s/g, '');
+  /* Tausenderpunkte wie in 7.000 erlauben */
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(raw)) raw = raw.replace(/\./g, '');
+  const m = raw.match(/-?\d+(?:[.,]\d+)?/);
   return m ? parseFloat(m[0].replace(',', '.')) : null;
 }
 function parseTerm(raw) {
@@ -524,8 +537,197 @@ const X = {
   }
 };
 
+/* ===================== Grundwissen: Längeneinheiten ===================== */
+const EU = ['km', 'm', 'dm', 'cm', 'mm'], EF = [1000, 10, 10, 10], EN = { km: 'Kilometer', m: 'Meter', dm: 'Dezimeter', cm: 'Zentimeter', mm: 'Millimeter' };
+const facBetween = (i, j) => { let k = 1; for (let x = Math.min(i, j); x < Math.max(i, j); x++) k *= EF[x]; return k; };
+const fmt = n => f(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+function figTreppe(from, to) {
+  /* Umrechnungstreppe: links oben km, rechts unten mm */
+  let g = '';
+  const lo = from === undefined ? -1 : Math.min(from, to), hi = from === undefined ? -1 : Math.max(from, to);
+  EU.forEach((u, i) => {
+    const x = 14 + i * 75, y = 34 + i * 40, on = i >= lo && i <= hi;
+    g += `<rect x="${x}" y="${y}" width="72" height="${246 - y}" rx="6" fill="${on ? '#dbe7de' : '#e4e8ec'}" stroke="${on ? 'var(--green)' : '#3a4a5c'}" stroke-width="${on ? 3 : 1.5}"/>` +
+      `<text x="${x + 36}" y="${y + 24}" text-anchor="middle" style="font:800 20px system-ui,sans-serif" fill="#1f2933">${u}</text>`;
+    if (i < 4) {
+      /* Beschriftung über der nächsten (tieferen) Stufe: runter = mal, hoch = geteilt */
+      const act = i >= lo && i < hi, up = act && from > to, xn = x + 75 + 36, yn = y + 40;
+      g += `<text x="${xn}" y="${yn - 12}" text-anchor="middle" style="font:800 15px system-ui,sans-serif" fill="${act ? (up ? 'var(--red)' : 'var(--green)') : '#64748b'}">${up ? '↖ : ' : '↘ · '}${fmt(EF[i])}</text>`;
+    }
+  });
+  return svg(g + `<text x="390" y="22" text-anchor="end" style="font:600 13px system-ui,sans-serif" fill="#64748b">runter: mal · hoch: geteilt</text>`);
+}
+const TREPPE_INFO = 'Treppe runter (zur kleineren Einheit): <b>mal</b>.<br>Treppe hoch (zur größeren Einheit): <b>geteilt</b>.<br>km →(·1000)→ m →(·10)→ dm →(·10)→ cm →(·10)→ mm';
+const mc = (fig, q, choices, ans, sol, note) => { const t = { type: 'mc', fig: fig || '', q, choices: shuffle(choices.slice()), ans, sol }; if (note) t.note = note; return t; };
+const conv = (fig, v, a, b) => {
+  const k = facBetween(a, b), ans = a < b ? v * k : v / k, down = a < b;
+  const t = num(fig, `Rechne um: <b>${fmt(v)} ${EU[a]}</b> = ? ${EU[b]}`, ans, EU[b],
+    `${EU[a]} → ${EU[b]}: Treppe ${down ? 'runter, also mal' : 'hoch, also geteilt durch'} ${fmt(k)}<br>${fmt(v)} ${down ? '·' : ':'} ${fmt(k)} = ${fmt(r2(ans))}<br><b>${fmt(v)} ${EU[a]} = ${fmt(r2(ans))} ${EU[b]}</b>`);
+  t.lhs = fmt(v) + ' ' + EU[a] + ' ='; t.suffix = EU[b]; t.noUnit = true; return t;
+};
+const OBJ = [['Ein Bleistift ist etwa 15 ___ lang.', 'cm'], ['Eine Tür ist etwa 2 ___ hoch.', 'm'], ['Eine Ameise ist etwa 5 ___ lang.', 'mm'],
+  ['Der Weg zum Nachbarort ist 4 ___ lang.', 'km'], ['Ein Handy ist etwa 15 ___ lang.', 'cm'], ['Ein Klassenraum ist etwa 8 ___ lang.', 'm'],
+  ['Ein Reiskorn ist etwa 6 ___ lang.', 'mm'], ['Ein Marathonlauf ist 42 ___ lang.', 'km'], ['Ein Fußballfeld ist etwa 100 ___ lang.', 'm'],
+  ['Ein Tisch ist etwa 75 ___ hoch.', 'cm'], ['Ein Baum ist 12 ___ hoch.', 'm'], ['Eine Münze ist etwa 2 ___ dick.', 'mm'],
+  ['Die Autobahn von Köln nach Düsseldorf ist etwa 40 ___ lang.', 'km'], ['Ein Schulheft ist etwa 30 ___ lang.', 'cm'], ['Ein Erwachsener ist etwa 1,80 ___ groß.', 'm'],
+  ['Eine Bleistiftmine ist etwa 1 ___ dick.', 'mm'], ['Ein Bus ist etwa 12 ___ lang.', 'm'], ['Ein Radiergummi ist etwa 4 ___ lang.', 'cm'], ['Ein Flug nach Spanien ist etwa 1.500 ___ lang.', 'km']];
+const FACTS = [[3, 4], [2, 3], [1, 2], [1, 3], [0, 1], [1, 4], [2, 4]];
+const E = {
+  einheit() {
+    const [q, u] = pick(OBJ);
+    return mc('', q, ['mm', 'cm', 'm', 'km'], u, `Richtig ist <b>${u}</b> (${EN[u]}).<br>mm: ganz klein · cm: Finger, Stift · m: Tür, Raum · km: weite Wege`);
+  },
+  fakt() {
+    const [a, b] = pick(FACTS), k = facBetween(a, b);
+    if (rnd(0, 1)) return mc(figTreppe(a, b), `1 ${EU[a]} = ___ ${EU[b]}`, ['10', '100', '1.000', '1'].map(String), fmt(k), `1 ${EU[a]} = ${fmt(k)} ${EU[b]}`);
+    return mc(figTreppe(b, a), `${fmt(k)} ${EU[b]} = 1 ___`, EU.filter(u => u !== EU[b]), EU[a], `${fmt(k)} ${EU[b]} = 1 ${EU[a]}`);
+  },
+  runter() { const a = rnd(0, 3), b = a + 1, v = a === 0 ? rnd(1, 9) : rnd(1, 25); return conv(figTreppe(a, b), v, a, b); },
+  hoch() { const b = rnd(0, 3), a = b + 1, v = (b === 0 ? rnd(1, 9) : rnd(1, 25)) * EF[b]; return conv(figTreppe(a, b), v, a, b); },
+  gemischt() {
+    const steps = rnd(1, 2), a = rnd(1, 4 - steps), down = rnd(0, 1);
+    if (down) return conv('', rnd(1, 30), a, a + steps);
+    return conv('', rnd(1, 30) * facBetween(a, a + steps), a + steps, a);
+  },
+  komma() {
+    if (rnd(0, 1)) { const a = rnd(0, 3), b = a + rnd(1, Math.min(2, 4 - a)), v = rnd(11, 99) / 10; return conv('', v, a, b); }
+    const b = rnd(0, 3), a = b + 1, k = EF[b]; let v; do { v = rnd(k === 1000 ? 100 : 5, k === 1000 ? 9999 : 99); } while (v % k === 0 || (k === 1000 && v % 100)); return conv('', v, a, b);
+  },
+  vergleich() {
+    const a = rnd(1, 3), b = a + rnd(1, 4 - a), k = facBetween(a, b), x = rnd(1, 9);
+    const y = rnd(0, 2) === 0 ? x * k : rnd(1, 2 * k * x - 1);
+    const A = `${x} ${EU[a]}`, B = `${fmt(y)} ${EU[b]}`, xs = x * k;
+    const ans = xs === y ? 'gleich lang' : xs > y ? A : B;
+    return mc('', 'Was ist länger?', [A, B, 'gleich lang'], ans, `${A} = ${fmt(xs)} ${EU[b]}<br>Vergleich: ${fmt(xs)} ${EU[b]} und ${fmt(y)} ${EU[b]} → ${ans === 'gleich lang' ? 'beide gleich lang' : '<b>' + ans + '</b> ist länger'}`, 'Tipp: Rechne erst beide in dieselbe Einheit um.');
+  }
+};
+const CARDS_EINHEIT = [
+  { f: '<div class="big">1 mm</div>Millimeter', b: '<div class="big">≈ 🐜</div><div class="txt">So dick wie eine Bleistiftmine oder eine Münze (etwa 2 mm).<br>Auf dem Lineal: der Abstand zwischen zwei <b>kleinen</b> Strichen.</div>' },
+  { f: '<div class="big">1 cm</div>Zentimeter', b: '<div class="big">≈ 💅</div><div class="txt">So breit wie dein Fingernagel vom kleinen Finger.<br>Auf dem Lineal: der Abstand zwischen zwei <b>Zahlen</b>.</div>' },
+  { f: '<div class="big">1 dm</div>Dezimeter', b: '<div class="big">≈ ✋</div><div class="txt">So breit wie deine Hand (ohne Daumen).<br>Ein Lineal ist meistens 3 dm lang.</div>' },
+  { f: '<div class="big">1 m</div>Meter', b: '<div class="big">≈ 🚶</div><div class="txt">Ein großer Schritt.<br>Eine Tür ist etwa 2 m hoch.</div>' },
+  { f: '<div class="big">1 km</div>Kilometer', b: '<div class="big">≈ ⏱️ 12 min</div><div class="txt">So weit läufst du in etwa 12 Minuten.<br>„Kilo“ heißt tausend: 1 km = 1.000 m.</div>' },
+  { f: 'Welche Einheit ist die <b>kleinste</b>?', b: '<div class="big">mm</div><div class="txt">Von klein nach groß:<br><b>mm → cm → dm → m → km</b></div>' },
+  { f: 'Womit misst du die Länge von deinem <b>Heft</b>?', b: '<div class="big">cm</div><div class="txt">Ein Heft ist etwa 30 cm lang.</div>' },
+  { f: 'Womit misst du den Weg zur <b>nächsten Stadt</b>?', b: '<div class="big">km</div><div class="txt">Für weite Wege nimmt man Kilometer.</div>' }
+];
+const CARDS_TREPPE = [
+  { f: 'Wie viele <b>mm</b> sind <b>1 cm</b>?', b: '<div class="big">1 cm = 10 mm</div><div class="txt">Schau aufs Lineal: zwischen zwei Zahlen liegen 10 kleine Striche.</div>' },
+  { f: 'Wie viele <b>cm</b> sind <b>1 dm</b>?', b: '<div class="big">1 dm = 10 cm</div>' },
+  { f: 'Wie viele <b>dm</b> sind <b>1 m</b>?', b: '<div class="big">1 m = 10 dm</div>' },
+  { f: 'Wie viele <b>cm</b> sind <b>1 m</b>?', b: '<div class="big">1 m = 100 cm</div><div class="txt">Zwei Stufen: · 10 · 10 = · 100</div>' },
+  { f: 'Wie viele <b>m</b> sind <b>1 km</b>?', b: '<div class="big">1 km = 1.000 m</div><div class="txt">„Kilo“ heißt tausend.</div>' },
+  { f: 'Die Umrechnungstreppe:<br>Was machst du, wenn du die Treppe <b>runter</b> gehst?<br>(z. B. von m zu cm)', b: figTreppe(1, 3) + '<div class="txt"><b>Runter = mal</b><br>3 m = 3 · 100 = 300 cm</div>' },
+  { f: 'Was machst du, wenn du die Treppe <b>hoch</b> gehst?<br>(z. B. von mm zu cm)', b: figTreppe(4, 3) + '<div class="txt"><b>Hoch = geteilt</b><br>50 mm = 50 : 10 = 5 cm</div>' },
+  { f: 'Merktrick: Kleinere Einheit, <b>größere</b> oder <b>kleinere</b> Zahl?', b: '<div class="txt">Kleinere Einheit → <b>größere Zahl</b>.<br>2 m = 200 cm (die Zahl wird größer, weil cm klein sind).</div>' }
+];
+
+/* ===================== Grundwissen: Figuren benennen ===================== */
+const SH = {
+  Quadrat: { art: 'ein Quadrat', m: '4 gleich lange Seiten und 4 rechte Winkel', mk: () => ({ pts: [[0, 0], [1, 0], [1, 1], [0, 1]], right: [0, 1, 2, 3], ticks: [1, 1, 1, 1] }) },
+  Rechteck: { art: 'ein Rechteck', m: 'gegenüberliegende Seiten gleich lang und 4 rechte Winkel', mk: () => { const w = 1.5 + Math.random() * 0.8; return { pts: [[0, 0], [w, 0], [w, 1], [0, 1]], right: [0, 1, 2, 3], ticks: [1, 2, 1, 2] }; } },
+  Raute: { art: 'eine Raute', m: '4 gleich lange Seiten, aber keine rechten Winkel', mk: () => { const a = rnd(50, 70) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return { pts: [[0, 0], [1, 0], [1 + c, s], [c, s]], ticks: [1, 1, 1, 1] }; } },
+  Parallelogramm: { art: 'ein Parallelogramm', m: 'gegenüberliegende Seiten parallel und gleich lang, keine rechten Winkel', mk: () => { const a = rnd(50, 70) * Math.PI / 180, w = 1.5 + Math.random() * 0.6, c = Math.cos(a) * 0.9, s = Math.sin(a) * 0.9; return { pts: [[0, 0], [w, 0], [w + c, s], [c, s]], ticks: [1, 2, 1, 2] }; } },
+  Trapez: { art: 'ein Trapez', m: 'genau 2 gegenüberliegende Seiten sind parallel', mk: () => { const t1 = 0.2 + Math.random() * 0.5, t2 = 0.2 + Math.random() * 0.5; return { pts: [[0, 0], [2, 0], [2 - t1, 1], [t2, 1]], par: [1, 0, 1, 0] }; } },
+  Drachen: { art: 'ein Drachenviereck', m: '2 Paare gleich langer Nachbarseiten', mk: () => { const w = 0.6 + Math.random() * 0.3, y = 0.4 + Math.random() * 0.25, h = 1.8 + Math.random() * 0.4; return { pts: [[0, h], [w, h - y], [0, 0], [-w, h - y]], ticks: [1, 2, 2, 1] }; } },
+  Kreis: { art: 'ein Kreis', m: 'keine Ecken, jeder Randpunkt ist gleich weit vom Mittelpunkt entfernt', circle: true },
+  'Rechtwinkliges Dreieck': { art: 'ein rechtwinkliges Dreieck', m: '3 Ecken, davon ein rechter Winkel', mk: () => ({ pts: [[0, 0], [1.2 + Math.random() * 0.8, 0], [0, 0.8 + Math.random() * 0.6]], right: [0] }) },
+  'Gleichschenkliges Dreieck': { art: 'ein gleichschenkliges Dreieck', m: '2 gleich lange Seiten', mk: () => { const b = 1 + Math.random() * 0.4, h = 1.4 + Math.random() * 0.6; return { pts: [[0, 0], [b, 0], [b / 2, h]], ticks: [0, 1, 1] }; } },
+  'Gleichseitiges Dreieck': { art: 'ein gleichseitiges Dreieck', m: 'alle 3 Seiten gleich lang', mk: () => ({ pts: [[0, 0], [1, 0], [0.5, 0.866]], ticks: [1, 1, 1] }) },
+  Dreieck: { art: 'ein Dreieck', m: '3 Ecken und 3 Seiten', mk: () => ({ pts: [[0, 0], [2, 0], [1.2 + Math.random() * 0.6, 0.9 + Math.random() * 0.4]] }) }
+};
+function figShape(name, fixed) {
+  const d = SH[name];
+  if (d.circle) { const R = fixed ? 80 : rnd(55, 90); return svg(`<circle cx="${CX}" cy="${CY}" r="${R}" class="shape"/><circle cx="${CX}" cy="${CY}" r="3.5" fill="#3a4a5c"/>`); }
+  const sh = d.mk(), ang = fixed ? 0 : pick([0, 0, 0, 15, -15, 30, -30, 90, 180]) * Math.PI / 180, mir = !fixed && rnd(0, 1);
+  let P = sh.pts.map(([x, y]) => { x = mir ? -x : x; return [x * Math.cos(ang) - y * Math.sin(ang), -(x * Math.sin(ang) + y * Math.cos(ang))]; });
+  const xs = P.map(p => p[0]), ys = P.map(p => p[1]), W = Math.max(...xs) - Math.min(...xs), H = Math.max(...ys) - Math.min(...ys);
+  const k = sc(W, H, 230, 170) * (fixed ? 1 : 0.8 + Math.random() * 0.2), ox = CX - (Math.min(...xs) + W / 2) * k, oy = CY - (Math.min(...ys) + H / 2) * k;
+  P = P.map(([x, y]) => [ox + x * k, oy + y * k]);
+  const n = P.length, u = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return [dx / l, dy / l]; };
+  let g = `<polygon points="${P.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ')}" class="shape"/>`;
+  (sh.right || []).forEach(i => {
+    const v = P[i], a = u(v, P[(i + 1) % n]), b = u(v, P[(i - 1 + n) % n]), s = 13;
+    g += `<path d="M${v[0] + a[0] * s} ${v[1] + a[1] * s} L${v[0] + a[0] * s + b[0] * s} ${v[1] + a[1] * s + b[1] * s} L${v[0] + b[0] * s} ${v[1] + b[1] * s}" class="ra"/><circle cx="${v[0] + (a[0] + b[0]) * s * 0.5}" cy="${v[1] + (a[1] + b[1]) * s * 0.5}" r="1.8" fill="#3a4a5c"/>`;
+  });
+  (sh.ticks || []).forEach((c, i) => {
+    const A = P[i], B = P[(i + 1) % n], d0 = u(A, B), nn = [-d0[1], d0[0]], M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    for (let j = 0; j < c; j++) { const o = (j - (c - 1) / 2) * 6, cx = M[0] + d0[0] * o, cy = M[1] + d0[1] * o; g += `<line x1="${cx - nn[0] * 8}" y1="${cy - nn[1] * 8}" x2="${cx + nn[0] * 8}" y2="${cy + nn[1] * 8}" stroke="var(--red)" stroke-width="2.5"/>`; }
+  });
+  let ref = null;
+  (sh.par || []).forEach((c, i) => {
+    if (!c) return;
+    const A = P[i], B = P[(i + 1) % n];
+    let d0 = u(A, B);
+    /* parallele Seiten: Pfeile zeigen in dieselbe Richtung */
+    if (!ref) ref = d0; else if (d0[0] * ref[0] + d0[1] * ref[1] < 0) d0 = [-d0[0], -d0[1]];
+    const nn = [-d0[1], d0[0]], M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    g += `<path d="M${M[0] - d0[0] * 6 + nn[0] * 7} ${M[1] - d0[1] * 6 + nn[1] * 7} L${M[0] + d0[0] * 3} ${M[1] + d0[1] * 3} L${M[0] - d0[0] * 6 - nn[0] * 7} ${M[1] - d0[1] * 6 - nn[1] * 7}" fill="none" stroke="var(--green)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  });
+  return svg(g);
+}
+const FIG_NOTE = 'Rote Striche = gleich lange Seiten · ∟ = rechter Winkel · grüne Pfeile = parallele Seiten';
+const nameQ = pool => () => {
+  const nm = pick(pool), others = shuffle(pool.filter(x => x !== nm)).slice(0, 3);
+  return mc(figShape(nm), 'Wie heißt diese Figur?', [nm].concat(others), nm, `Das ist ${SH[nm].art}: ${SH[nm].m}.`, FIG_NOTE);
+};
+const GRUND = ['Quadrat', 'Rechteck', 'Dreieck', 'Kreis'], VIER = ['Quadrat', 'Rechteck', 'Raute', 'Parallelogramm', 'Trapez', 'Drachen'],
+  DREI = ['Rechtwinkliges Dreieck', 'Gleichschenkliges Dreieck', 'Gleichseitiges Dreieck', 'Dreieck'];
+const WER = [['Quadrat', 'Ich habe 4 gleich lange Seiten und 4 rechte Winkel.'], ['Quadrat', 'Ich bin ein Rechteck, bei dem alle Seiten gleich lang sind.'],
+  ['Rechteck', 'Ich habe 4 rechte Winkel, aber nicht alle Seiten sind gleich lang.'], ['Rechteck', 'Meine gegenüberliegenden Seiten sind gleich lang und alle Ecken sind rechte Winkel.'],
+  ['Raute', 'Ich habe 4 gleich lange Seiten, aber keine rechten Winkel.'], ['Raute', 'Ich sehe aus wie ein schief gedrücktes Quadrat.'],
+  ['Parallelogramm', 'Meine gegenüberliegenden Seiten sind parallel und gleich lang. Ich habe keine rechten Winkel.'], ['Parallelogramm', 'Ich sehe aus wie ein schief gedrücktes Rechteck.'],
+  ['Trapez', 'Ich habe genau 2 parallele Seiten.'], ['Trapez', 'Ich sehe von der Seite aus wie ein Eimer: oben breiter als unten, oder umgekehrt.'],
+  ['Drachen', 'Ich habe 2 Paare gleich langer Nachbarseiten.'], ['Drachen', 'Ich sehe aus wie ein Flugdrachen.'],
+  ['Kreis', 'Ich habe keine Ecken. Jeder Punkt am Rand ist gleich weit von meiner Mitte entfernt.'], ['Kreis', 'Ich bin rund und habe einen Radius.'],
+  ['Rechtwinkliges Dreieck', 'Ich habe 3 Ecken und eine davon ist ein rechter Winkel.'], ['Gleichseitiges Dreieck', 'Ich habe 3 gleich lange Seiten.'],
+  ['Gleichschenkliges Dreieck', 'Ich habe 3 Ecken und genau 2 gleich lange Seiten.']];
+const WAHR = [['Jedes Quadrat ist ein Rechteck.', 1, 'Ein Quadrat hat 4 rechte Winkel und gegenüber gleich lange Seiten, also ist es auch ein Rechteck.'],
+  ['Jedes Rechteck ist ein Quadrat.', 0, 'Beim Rechteck müssen nicht alle 4 Seiten gleich lang sein.'],
+  ['Jedes Quadrat ist eine Raute.', 1, 'Ein Quadrat hat 4 gleich lange Seiten, also ist es auch eine Raute.'],
+  ['Jede Raute ist ein Quadrat.', 0, 'Eine Raute hat meistens keine rechten Winkel.'],
+  ['Jedes Rechteck ist ein Parallelogramm.', 1, 'Beim Rechteck sind gegenüberliegende Seiten parallel.'],
+  ['Ein Trapez hat immer 4 rechte Winkel.', 0, 'Ein Trapez braucht nur 2 parallele Seiten, rechte Winkel muss es nicht haben.'],
+  ['Ein Dreieck kann zwei rechte Winkel haben.', 0, 'Zwei rechte Winkel sind schon 180°. Dann bleibt für die dritte Ecke nichts übrig.'],
+  ['Ein gleichseitiges Dreieck ist auch gleichschenklig.', 1, 'Es hat sogar 3 gleich lange Seiten, also auf jeden Fall 2.'],
+  ['Eine Raute hat 4 gleich lange Seiten.', 1, 'Genau das macht eine Raute aus.'],
+  ['Ein Kreis hat 4 Ecken.', 0, 'Ein Kreis hat gar keine Ecken.'],
+  ['Ein Rechteck hat immer 4 gleich lange Seiten.', 0, 'Nur die gegenüberliegenden Seiten sind gleich lang.'],
+  ['Beim Parallelogramm sind gegenüberliegende Seiten gleich lang.', 1, 'Ja, und sie sind parallel.'],
+  ['Ein Drachenviereck hat immer 4 gleich lange Seiten.', 0, 'Nur je 2 Nachbarseiten sind gleich lang (sonst wäre es eine Raute).'],
+  ['Ein Quadrat hat 4 rechte Winkel.', 1, 'Alle 4 Ecken sind rechte Winkel.']];
+const F2 = {
+  grund: nameQ(GRUND), vier: nameQ(VIER), drei: nameQ(DREI),
+  wer() { const [nm, txt] = pick(WER), pool = Object.keys(SH).filter(k => k !== 'Dreieck'); return mc('', `„${txt}“<br>Wer bin ich?`, [nm].concat(shuffle(pool.filter(x => x !== nm)).slice(0, 3)), nm, `Das ist ${SH[nm].art}: ${SH[nm].m}.`); },
+  wahr() { const [q, w, why] = pick(WAHR); return mc('', `Stimmt das?<br>„${q}“`, ['stimmt', 'stimmt nicht'], w ? 'stimmt' : 'stimmt nicht', why); }
+};
+const shapeCard = nm => ({ f: figShape(nm, true) + 'Wie heißt diese Figur?', b: `<div class="big">${nm}</div><div class="txt">${SH[nm].m.charAt(0).toUpperCase() + SH[nm].m.slice(1)}.</div>` + figShape(nm, true) });
+const CARDS_VIER = [{ f: '<div class="txt">So liest du die Zeichnungen:</div>', b: `<div class="txt"><span style="color:var(--red);font-weight:800">| |</span> Rote Striche: diese Seiten sind <b>gleich lang</b>.<br>∟ Eckzeichen: <b>rechter Winkel</b> (wie eine Ecke vom Blatt).<br><span style="color:var(--green);font-weight:800">&gt;</span> Grüne Pfeile: diese Seiten sind <b>parallel</b> (wie Schienen).</div>` }]
+  .concat(['Quadrat', 'Rechteck', 'Raute', 'Parallelogramm', 'Trapez', 'Drachen', 'Kreis'].map(shapeCard));
+const CARDS_DREI = DREI.map(shapeCard);
+
 const TT = '<br>Klammern auflösen und gleichartige Terme zusammenfassen, z. B. 2x + 3x = 5x.';
 const MODES = {
+  einheiten: { name: 'Längeneinheiten', noTopic: true, levels: [
+    { name: 'Lernkarten: Einheiten', desc: 'mm, cm, dm, m, km kennenlernen', cards: CARDS_EINHEIT },
+    { name: 'Welche Einheit passt?', desc: 'Quiz', info: { all: 'mm: ganz klein (Ameise) · cm: Finger, Stift · m: Tür, Raum · km: weite Wege' }, gen: E.einheit },
+    { name: 'Lernkarten: Umrechnungstreppe', desc: 'Wie viele cm sind 1 m?', cards: CARDS_TREPPE },
+    { name: 'Wie viele?', desc: 'Quiz zur Treppe', info: { all: TREPPE_INFO }, gen: E.fakt },
+    { name: 'Umrechnen: Treppe runter', desc: 'mit Treppe · mal rechnen', info: { all: TREPPE_INFO }, gen: E.runter },
+    { name: 'Umrechnen: Treppe hoch', desc: 'mit Treppe · geteilt rechnen', info: { all: TREPPE_INFO }, gen: E.hoch },
+    { name: 'Umrechnen gemischt', desc: 'ohne Treppe, auch 2 Stufen', info: { all: TREPPE_INFO }, gen: E.gemischt },
+    { name: 'Was ist länger?', desc: 'Vergleichen', info: { all: 'Rechne beide Längen in dieselbe Einheit um. Dann vergleichen.<br>' + TREPPE_INFO }, gen: E.vergleich },
+    { name: 'Kommazahlen', desc: 'für Profis, z. B. 2,5 m = 250 cm', info: { all: TREPPE_INFO + '<br>Beim Malnehmen mit 10 rutscht das Komma 1 Stelle nach rechts, bei 100 zwei Stellen.' }, gen: E.komma }
+  ]},
+  figuren: { name: 'Figuren benennen', noTopic: true, levels: [
+    { name: 'Lernkarten: Vierecke und Kreis', desc: 'Namen und Merkmale', cards: CARDS_VIER },
+    { name: 'Grundformen erkennen', desc: 'Quadrat, Rechteck, Dreieck, Kreis', info: { all: 'Quadrat: 4 gleich lange Seiten, 4 rechte Winkel · Rechteck: 4 rechte Winkel · Dreieck: 3 Ecken · Kreis: rund' }, gen: F2.grund },
+    { name: 'Vierecke erkennen', desc: 'Raute, Trapez, Drachen …', info: { all: 'Schau auf die Zeichen: rote Striche = gleich lang, ∟ = rechter Winkel, grüne Pfeile = parallel.' }, gen: F2.vier },
+    { name: 'Lernkarten: Dreiecke', desc: 'rechtwinklig, gleichschenklig, gleichseitig', cards: CARDS_DREI },
+    { name: 'Dreiecke erkennen', desc: 'Quiz', info: { all: 'Rechtwinklig: ein ∟ · Gleichschenklig: 2 gleich lange Seiten · Gleichseitig: 3 gleich lange Seiten' }, gen: F2.drei },
+    { name: 'Wer bin ich?', desc: 'Figur aus den Merkmalen erkennen', info: { all: 'Achte auf: gleich lange Seiten, rechte Winkel, parallele Seiten, Ecken.' }, gen: F2.wer },
+    { name: 'Stimmt das?', desc: 'für Profis', info: { all: 'Ein Quadrat ist ein besonderes Rechteck und eine besondere Raute.' }, gen: F2.wahr }
+  ]},
   normal: { name: 'Grundlagen', levels: {
     U: [
       { name: 'Quadrat', desc: 'Alle Seiten stehen dran', info: { U: 'Umfang = alle Seiten zusammenrechnen.' }, gen: N.quadrat4 },
@@ -600,18 +802,21 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
 /* ---- Speichercode: Sterne aller Level als kurzer Code (für Gerätewechsel oder gelöschten Browser) ---- */
 const ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const levelsOf = (m, t) => (Array.isArray(MODES[m].levels) ? MODES[m].levels : MODES[m].levels[t]);
-const SLOTS = () => ['normal', 'profi', 'zusammen', 'experte'].flatMap(m => ['U', 'A'].flatMap(t => levelsOf(m, t).map((_, i) => [m + t, i])));
+/* Version A: alter Codeaufbau (ohne Einheiten/Figuren), Version B: aktuell */
+const SLOTS = (v = 'B') => ['normal', 'profi', 'zusammen', 'experte'].flatMap(m => ['U', 'A'].flatMap(t => levelsOf(m, t).map((_, i) => [m + t, i])))
+  .concat(v === 'A' ? [] : ['einheiten', 'figuren'].flatMap(m => MODES[m].levels.map((_, i) => [m, i])));
 function makeCode() {
   const bits = SLOTS().map(([k, i]) => ((save[k] || [])[i] || 0).toString(2).padStart(2, '0')).join('');
   let out = '', sum = 0;
   for (let i = 0; i < bits.length; i += 5) { const v = parseInt(bits.slice(i, i + 5).padEnd(5, '0'), 2); sum += v * (i / 5 + 1); out += ABC[v]; }
-  out = 'A' + out + ABC[sum % 32];
+  out = 'B' + out + ABC[sum % 32];
   return out.match(/.{1,4}/g).join('-');
 }
 function readCode(raw) {
   const c = raw.toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, '');
-  const slots = SLOTS(), n = Math.ceil(slots.length * 2 / 5);
-  if (c.length !== n + 2 || c[0] !== 'A') return null;
+  if (c[0] !== 'A' && c[0] !== 'B') return null;
+  const slots = SLOTS(c[0]), n = Math.ceil(slots.length * 2 / 5);
+  if (c.length !== n + 2) return null;
   let bits = '', sum = 0;
   for (let i = 0; i < n; i++) { const v = ABC.indexOf(c[i + 1]); if (v < 0) return null; sum += v * (i + 1); bits += v.toString(2).padStart(5, '0'); }
   if (ABC[sum % 32] !== c[n + 1]) return null;
@@ -619,7 +824,8 @@ function readCode(raw) {
 }
 /* Kurzer Fingerabdruck einer Aufgabe, um Wiederholungen zu erkennen */
 const hash = str => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
-const stars = (m, i) => (save[m + topic] || [])[i] || 0;
+const SK = m => (MODES[m].noTopic ? m : m + topic);
+const stars = (m, i) => (save[SK(m)] || [])[i] || 0;
 const unlocked = (m, i) => save.all || i === 0 || stars(m, i - 1) >= 1;
 
 /* ===================== Oberfläche ===================== */
@@ -634,22 +840,24 @@ function titleTap() {
 
 function home() {
   const M = MODES[mode];
-  app.innerHTML = `<h1 onclick="titleTap()">📐 Figuren-Sprint</h1><p class="sub">Umfang und Flächeninhalt</p>
-  <div class="topics">
+  app.innerHTML = `<h1 onclick="titleTap()">📐 Figuren-Sprint</h1><p class="sub">Einheiten, Figuren, Umfang und Fläche</p>
+  ${M.noTopic ? '' : `<div class="topics">
     <button class="topic ${topic === 'U' ? 'on' : ''}" onclick="setTopic('U')"><span>⬚</span>${mode === 'experte' ? 'Längen<small>Pythagoras und rückwärts rechnen</small>' : 'Umfang<small>einmal um die Figur herum</small>'}</button>
     <button class="topic ${topic === 'A' ? 'on' : ''}" onclick="setTopic('A')"><span>■</span>${mode === 'experte' ? 'Flächen & Körper<small>Volumen und Oberfläche</small>' : 'Flächeninhalt<small>wie viel Fläche drin ist</small>'}</button>
-  </div>
+  </div>`}
   <div class="modes">
+    <button class="mode new ${mode === 'einheiten' ? 'on' : ''}" onclick="setMode('einheiten')">📏 Längeneinheiten<small>Karteikarten & Quiz</small></button>
+    <button class="mode new ${mode === 'figuren' ? 'on' : ''}" onclick="setMode('figuren')">🔷 Figuren benennen<small>Karteikarten & Quiz</small></button>
     <button class="mode ${mode === 'normal' ? 'on' : ''}" onclick="setMode('normal')">Grundlagen<small>mit Zahlen</small></button>
     <button class="mode ${mode === 'profi' ? 'on' : ''}" onclick="setMode('profi')">Profi<small>mit Termen</small></button>
     <button class="mode ${mode === 'zusammen' ? 'on' : ''}" onclick="setMode('zusammen')">Zusammen&shy;gesetzt<small>Figuren kombinieren</small></button>
     <button class="mode exp ${mode === 'experte' ? 'on' : ''}" onclick="setMode('experte')">🏆 Experte<small>für Profis: Pythagoras & Körper</small></button>
   </div>
-  <p class="sub" style="margin:0 0 10px">Je 10 Aufgaben · ab 7 richtigen wird das nächste Level frei</p>
+  <p class="sub" style="margin:0 0 10px">${M.noTopic ? 'Erst Lernkarten, dann Quiz · ab 7 richtigen geht es weiter' : 'Je 10 Aufgaben · ab 7 richtigen wird das nächste Level frei'}</p>
   <div class="levels">${LV(mode).map((l, i) => {
     const u = unlocked(mode, i), s = stars(mode, i), r = save.run, cont = u && r && r.key === runKey(i) && r.i < 10 && r.i > 0;
-    return `<button class="lvl ${u ? '' : 'locked'}" onclick="${u ? `start(${i})` : `toast('Schaffe erst die Figur davor!')`}">
-      <span class="n">${u ? i + 1 : '🔒'}</span><span>${l.name}<small>${cont ? `▶ Weiter bei Aufgabe ${r.i + 1} von 10` : (l.desc || '10 Aufgaben')}</small></span>
+    return `<button class="lvl ${u ? '' : 'locked'}" onclick="${u ? `start(${i})` : `toast('Schaffe erst das Level davor!')`}">
+      <span class="n">${u ? (l.cards ? '🃏' : i + 1) : '🔒'}</span><span>${l.name}<small>${cont ? `▶ Weiter bei Aufgabe ${r.i + 1} von 10` : (l.desc || '10 Aufgaben')}</small></span>
       <span class="stars">${'★'.repeat(s)}${'☆'.repeat(3 - s)}</span></button>`;
   }).join('')}</div>
   <button class="btn sec" style="width:100%;margin-top:16px" onclick="codeScreen()">💾 Speichercode</button>
@@ -676,13 +884,14 @@ function loadCode() {
 function setMode(m) { mode = m; home(); }
 function setTopic(t) { topic = t; home(); }
 
+const taskKey = t => hash(t.q + t.fig + (t.choices ? t.choices.slice().sort().join('|') : ''));
 function makeTasks(lv, rk) {
   const recent = save.recent[rk] || [], used = new Set(), tasks = [];
   for (let n = 0; n < 10; n++) {
     let t, h;
     /* erst eine Aufgabe suchen, die weder in dieser noch in den letzten Runden vorkam, sonst wenigstens nicht in dieser Runde */
     for (let tries = 0; tries < 120; tries++) {
-      t = lv.gen(topic); h = hash(t.q + t.fig);
+      t = lv.gen(topic); h = taskKey(t);
       if (!used.has(h) && (tries >= 60 || !recent.includes(h))) break;
     }
     used.add(h); tasks.push(t);
@@ -690,9 +899,10 @@ function makeTasks(lv, rk) {
   save.recent[rk] = recent.concat([...used]).slice(-30);
   return tasks;
 }
-const runKey = li => mode + topic + li;
+const runKey = li => SK(mode) + li;
 function start(li, fresh) {
   const lv = LV(mode)[li], rk = runKey(li), r = save.run;
+  if (lv.cards) return cardStart(li);
   if (!fresh && r && r.key === rk && r.i < 10) {
     st = Object.assign({ li, lv, tries: 0, wait: false }, r);
   } else {
@@ -710,21 +920,23 @@ function saveRun() {
 function show() {
   const t = st.tasks[st.i];
   st.tries = 0; st.wait = false; st.unit = null;
-  const isTerm = t.type === 'term';
+  const isTerm = t.type === 'term', isMC = t.type === 'mc';
   app.innerHTML = `<div class="top"><button class="back" onclick="home()">‹ Zurück</button>
     <div class="ttl">${st.lv.name}${st.lv.desc ? ' – ' + st.lv.desc : ''}</div><div class="pill">${st.i + 1}/10</div><div class="pill">✅ ${st.solved}${st.streak >= 3 ? ` <span class="streak">🔥${st.streak}</span>` : ''}</div></div>
     <div class="bar"><i style="width:${st.i * 10}%"></i></div>
     <div class="card">
       <div class="q">${t.q}</div>${t.note ? `<div class="note">${t.note}</div>` : ''}
       ${t.fig}
+      ${isMC ? `<div class="choices">${t.choices.map((c, i) => `<button class="ch" data-i="${i}" onclick="answer(${i})">${c}</button>`).join('')}</div>` : `
       <div class="row"><span class="unit">${t.lhs ? t.lhs : t.unit === 'cm²' ? 'A =' : t.unit === 'cm' ? 'U =' : (t.q.includes('Umfang') ? 'U =' : 'A =')}</span>
-        <input id="inp" ${isTerm ? 'inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="z. B. 6x + 8"' : 'inputmode="decimal" placeholder="Ergebnis"'}>
-</div>
-      ${isTerm ? '' : `<div class="units"><span>Einheit:</span>${['cm', 'cm²', 'cm³'].map(u => `<button class="ub" data-u="${u}" onclick="setUnit('${u}')">${u}</button>`).join('')}</div>`}
+        <input id="inp" ${isTerm ? 'inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="z. B. 6x + 8"' : 'inputmode="decimal" placeholder="Ergebnis"'}>${t.suffix ? `<span class="unit">${t.suffix}</span>` : ''}
+</div>`}
+      ${isTerm || isMC || t.noUnit ? '' : `<div class="units"><span>Einheit:</span>${['cm', 'cm²', 'cm³'].map(u => `<button class="ub" data-u="${u}" onclick="setUnit('${u}')">${u}</button>`).join('')}</div>`}
       ${isTerm ? `<div class="keys"><button onclick="ins('x')">x</button><button onclick="ins('x²')">x²</button><button onclick="ins(' + ')">+</button><button onclick="ins(' − ')">−</button><button onclick="del()">⌫</button></div>` : ''}
-      <div class="actions"><button class="btn sec" onclick="tip()">💡 Formel</button><button class="btn" id="go" onclick="check()">Prüfen</button></div>
+      <div class="actions"><button class="btn sec" onclick="tip()">💡 ${isMC || t.noUnit ? 'Tipp' : 'Formel'}</button><button class="btn" id="go" onclick="check()" ${isMC ? 'style="visibility:hidden"' : ''}>Prüfen</button></div>
       <div class="fb" id="fb"></div>
     </div>`;
+  if (isMC) return;
   const inp = document.getElementById('inp');
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); st.wait ? next() : check(); } });
   if (!isTerm) inp.focus();
@@ -733,7 +945,8 @@ function setUnit(u) { if (st.wait) return; st.unit = u; document.querySelectorAl
 function ins(s) { const i = document.getElementById('inp'); i.value += s; }
 function del() { const i = document.getElementById('inp'); i.value = i.value.replace(/\s*[−+]\s*$|.$/, ''); }
 function fb(html, cls) { const el = document.getElementById('fb'); el.className = 'fb ' + cls; el.innerHTML = html; }
-function tip() { if (!st.wait) fb(`<div class="sol" style="margin:0">${st.lv.info[topic]}</div>`, 'info'); }
+const info = lv => lv.info[topic] || lv.info.all;
+function tip() { if (!st.wait) fb(`<div class="sol" style="margin:0">${info(st.lv)}</div>`, 'info'); }
 
 function check() {
   if (st.wait) return next();
@@ -742,6 +955,7 @@ function check() {
   if (t.type === 'num') {
     const v = parseNum(raw);
     if (v === null) return fb('Bitte gib eine Zahl ein.', 'info');
+    if (!st.unit && t.noUnit) st.unit = t.unit;
     if (!st.unit) return fb('Tippe noch die richtige Einheit an: cm, cm² oder cm³.', 'info');
     const numOk = Math.abs(v - t.ans) <= t.tol, unitOk = st.unit === t.unit;
     ok = numOk && unitOk;
@@ -752,6 +966,16 @@ function check() {
     if (p.err) return fb(p.err, 'info');
     ok = p.c.every((c, i) => Math.abs(c - t.ans[i]) < 1e-6);
   }
+  judge(ok, t);
+}
+function answer(i) {
+  if (st.wait) return;
+  const t = st.tasks[st.i], btn = document.querySelector(`.ch[data-i="${i}"]`), ok = t.choices[i] === t.ans;
+  btn.classList.add(ok ? 'right' : 'wrong'); btn.disabled = !ok;
+  judge(ok, t);
+  if (st.wait) document.querySelectorAll('.ch').forEach(b => { if (t.choices[+b.dataset.i] === t.ans) b.classList.add('right'); });
+}
+function judge(ok, t) {
   st.tries++;
   if (ok) {
     st.solved++; if (st.tries === 1) { st.first++; st.streak++; } else st.streak = 0;
@@ -759,8 +983,8 @@ function check() {
     done();
   } else if (st.tries === 1) {
     st.streak = 0;
-    fb(`${t.why || 'Leider nicht richtig.'} Versuch es noch einmal!<div class="sol">Tipp: ${st.lv.info[topic]}</div>`, 'bad');
-    document.getElementById('inp').select();
+    fb(`${t.why || 'Leider nicht richtig.'} Versuch es noch einmal!<div class="sol">Tipp: ${info(st.lv)}</div>`, 'bad');
+    const inp = document.getElementById('inp'); if (inp) inp.select();
   } else {
     fb(`${t.why || 'Leider falsch.'} So geht es:<div class="sol">${t.sol}</div>`, 'bad');
     done();
@@ -769,21 +993,59 @@ function check() {
 function done() {
   st.wait = true;
   st.i++; saveRun(); st.i--;
-  const b = document.getElementById('go'); b.textContent = st.i === 9 ? 'Ergebnis' : 'Weiter ›'; b.className = 'btn go';
+  const b = document.getElementById('go'); b.style.visibility = 'visible'; b.textContent = st.i === 9 ? 'Ergebnis' : 'Weiter ›'; b.className = 'btn go';
   document.querySelector('.bar i').style.width = (st.i + 1) * 10 + '%';
 }
 function next() { st.i++; if (st.i >= 10) result(); else { saveRun(); show(); } }
 
+/* ===================== Karteikarten ===================== */
+let cs = null;
+function cardStart(li) {
+  const lv = LV(mode)[li];
+  cs = { li, lv, stack: shuffle(lv.cards.map((_, i) => i)), back: false, known: 0, total: lv.cards.length, rounds: 0 };
+  /* die Lesehilfe (erste Karte ohne Bild) immer zuerst */
+  if (lv.cards === CARDS_VIER) { cs.stack = cs.stack.filter(i => i); cs.stack.unshift(0); }
+  if (lv.cards === CARDS_EINHEIT) { cs.stack = [0, 1, 2, 3, 4].concat(shuffle([5, 6, 7])); }
+  if (lv.cards === CARDS_TREPPE) { cs.stack = [0, 1, 2, 3, 4, 5, 6, 7]; }
+  cardShow();
+}
+function cardShow() {
+  const c = cs.lv.cards[cs.stack[0]];
+  app.innerHTML = `<div class="top"><button class="back" onclick="home()">‹ Zurück</button>
+    <div class="ttl">${cs.lv.name}</div><div class="pill">✅ ${cs.known}/${cs.total}</div></div>
+    <div class="bar"><i style="width:${cs.known / cs.total * 100}%"></i></div>
+    <div class="card flash ${cs.back ? 'back' : ''}" onclick="cardFlip()">
+      ${cs.back ? c.b : `<div class="txt">${c.f}</div><div class="hint">👆 Überleg kurz, dann tippe auf die Karte zum Umdrehen</div>`}
+    </div>
+    ${cs.back ? `<div class="actions"><button class="btn" style="background:#a8642a" onclick="cardNext(false)">↺ Nochmal</button><button class="btn go" onclick="cardNext(true)">✓ Wusste ich</button></div>
+    <p class="note" style="text-align:center;margin-top:8px">„Nochmal“ legt die Karte nach hinten. Sie kommt später wieder.</p>` : ''}`;
+}
+function cardFlip() { if (!cs.back) { cs.back = true; cardShow(); } }
+function cardNext(knew) {
+  const i = cs.stack.shift();
+  if (knew) cs.known++; else cs.stack.push(i);
+  cs.back = false;
+  if (cs.stack.length) return cardShow();
+  const L0 = LV(mode), before = stars(mode, cs.li), hasNext = cs.li + 1 < L0.length;
+  (save[SK(mode)] = save[SK(mode)] || [])[cs.li] = 3; store();
+  app.innerHTML = `<div class="card res"><div class="big">★★★</div><h2>Alle Karten geschafft!</h2>
+    <p style="font-size:18px">Du kennst jetzt alle ${cs.total} Karten.</p>
+    ${hasNext && before === 0 ? `<p>🔓 <b>${L0[cs.li + 1].name}</b> ist jetzt freigeschaltet!</p>` : ''}
+    ${hasNext ? `<button class="btn go" onclick="start(${cs.li + 1}, true)">Weiter: ${L0[cs.li + 1].name} ›</button>` : ''}
+    <button class="btn" onclick="start(${cs.li})">Karten nochmal</button>
+    <button class="btn sec" style="width:100%" onclick="home()">Zur Übersicht</button></div>`;
+}
+
 function result() {
   const s = st.solved >= 7 ? (st.first === 10 ? 3 : st.solved >= 9 ? 2 : 1) : 0;
   const L0 = LV(mode), before = stars(mode, st.li);
-  (save[mode + topic] = save[mode + topic] || [])[st.li] = Math.max(before, s); save.run = null; store();
+  (save[SK(mode)] = save[SK(mode)] || [])[st.li] = Math.max(before, s); save.run = null; store();
   const hasNext = st.li + 1 < L0.length, nowOpen = hasNext && unlocked(mode, st.li + 1);
   app.innerHTML = `<div class="card res">
     <div class="big">${'★'.repeat(s)}${'☆'.repeat(3 - s)}</div>
     <h2>${s ? (s === 3 ? 'Perfekt!' : 'Geschafft!') : 'Fast!'}</h2>
     <p style="font-size:18px">Du hast <b>${st.solved} von 10</b> Aufgaben gelöst${st.first ? `, davon ${st.first} beim ersten Versuch` : ''}.</p>
-    ${s ? (hasNext && before === 0 ? `<p>🔓 <b>${L0[st.li + 1].name}</b> ist jetzt freigeschaltet!</p>` : '') : '<p>Ab 7 richtigen Aufgaben geht es zur nächsten Figur. Du schaffst das!</p>'}
+    ${s ? (hasNext && before === 0 ? `<p>🔓 <b>${L0[st.li + 1].name}</b> ist jetzt freigeschaltet!</p>` : '') : '<p>Ab 7 richtigen Aufgaben geht es zum nächsten Level. Du schaffst das!</p>'}
     ${nowOpen ? `<button class="btn go" onclick="start(${st.li + 1}, true)">Weiter: ${L0[st.li + 1].name} ›</button>` : ''}
     <button class="btn" onclick="start(${st.li}, true)">Nochmal üben</button>
     <button class="btn sec" style="width:100%" onclick="home()">Zur Übersicht</button>
