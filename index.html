@@ -14,8 +14,8 @@ button{font-family:inherit;cursor:pointer}
 .wrap{max-width:720px;margin:0 auto;padding:16px}
 h1{font-size:30px;margin:8px 0 2px;text-align:center;user-select:none}
 .sub{text-align:center;color:var(--muted);margin:0 0 18px}
-.modes{display:flex;gap:8px;margin-bottom:16px}
-.mode{flex:1;padding:12px 6px;border:2px solid #cbd5e1;background:#fff;border-radius:14px;font-size:17px;font-weight:700;color:var(--dark);line-height:1.2}
+.modes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.mode{flex:1 1 40%;padding:12px 6px;border:2px solid #cbd5e1;background:#fff;border-radius:14px;font-size:17px;font-weight:700;color:var(--dark);line-height:1.2}
 .mode small{display:block;font-weight:500;font-size:12px;opacity:.8}
 .topics{display:flex;gap:10px;margin-bottom:10px}
 .topic{flex:1;padding:14px 8px;border:3px solid #cbd5e1;background:#fff;border-radius:18px;font-size:20px;font-weight:800;color:var(--dark);line-height:1.2}
@@ -23,6 +23,7 @@ h1{font-size:30px;margin:8px 0 2px;text-align:center;user-select:none}
 .topic small{display:block;font-weight:500;font-size:13px;opacity:.8}
 .topic.on{border-color:var(--green);background:var(--green);color:#fff}
 .mode.on{border-color:var(--blue);background:var(--blue);color:#fff}
+.mode.exp.on{border-color:var(--gold);background:var(--gold)}
 .levels{display:grid;gap:10px}
 .lvl{display:flex;align-items:center;gap:12px;padding:14px;background:#fff;border-radius:16px;border:2px solid #e2e8f0;font-size:18px;font-weight:650;text-align:left;width:100%;color:var(--dark)}
 .lvl .n{width:38px;height:38px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
@@ -97,7 +98,7 @@ function tStr(t) {
   return p.join(' + ');
 }
 const br = t => ((t[0] && (t[1] || t[2])) || (t[1] && t[2]) ? '(' + tStr(t) + ')' : tStr(t));
-function lin() { const m = rnd(1, 5); const k = rnd(0, 4) === 0 ? 0 : rnd(1, 9); return [k, m, 0]; }
+function lin() { const m = rnd(1, 9); const k = rnd(0, 4) === 0 ? 0 : rnd(1, 12); return [k, m, 0]; }
 
 function parseNum(raw) {
   const m = raw.replace(/\s/g, '').match(/-?\d+(?:[.,]\d+)?/);
@@ -236,6 +237,34 @@ function figTriSides(a, b, c) {
     L((P[1][0] + P[2][0]) / 2 + 10, (P[1][1] + P[2][1]) / 2, a + ' cm', 'start'));
 }
 
+/* ---- Körper (Schrägbild) ---- */
+function figBox(a, b, c, la, lb, lc) {
+  /* a = Breite vorne, b = Tiefe (schräg), c = Höhe */
+  const d = b * 0.5, s = sc(a + d * 0.7, c + d * 0.7, 200, 150), A = a * s, C = c * s, D = d * s * 0.7;
+  const x0 = CX - (A + D) / 2, y0 = CY + (C - D) / 2 + 4;
+  const F = [[x0, y0], [x0 + A, y0], [x0 + A, y0 - C], [x0, y0 - C]];
+  return svg(poly(F) + poly([[x0, y0 - C], [x0 + A, y0 - C], [x0 + A + D, y0 - C - D], [x0 + D, y0 - C - D]]) +
+    poly([[x0 + A, y0], [x0 + A + D, y0 - D], [x0 + A + D, y0 - C - D], [x0 + A, y0 - C]]) +
+    dash(x0, y0, x0 + D, y0 - D, 'thin') + dash(x0 + D, y0 - D, x0 + A + D, y0 - D, 'thin') + dash(x0 + D, y0 - D, x0 + D, y0 - C - D, 'thin') +
+    L(x0 + A / 2, y0 + 18, la) + L(x0 + A + D / 2 + 10, y0 - D / 2 + 6, lb, 'start') + L(x0 - 10, y0 - C / 2, lc, 'end'));
+}
+function figPrism(a, b, l, la, lb, ll) {
+  /* Grundfläche: rechtwinkliges Dreieck mit Katheten a (unten) und b (hoch), Länge l nach hinten */
+  const d = l * 0.5, s = sc(a + d * 0.7, b + d * 0.7, 200, 150), A = a * s, B = b * s, D = d * s * 0.7;
+  const x0 = CX - (A + D) / 2, y0 = CY + (B - D) / 2 + 4;
+  return svg(poly([[x0, y0 - B], [x0 + D, y0 - B - D], [x0 + A + D, y0 - D], [x0 + A, y0]]) + poly([[x0, y0], [x0 + A, y0], [x0, y0 - B]]) +
+    dash(x0, y0, x0 + D, y0 - D, 'thin') + dash(x0 + D, y0 - D, x0 + A + D, y0 - D, 'thin') + dash(x0 + D, y0 - D, x0 + D, y0 - B - D, 'thin') +
+    ra(x0, y0, 1, -1) + L(x0 + A / 2, y0 + 18, la) + L(x0 - 10, y0 - B / 2, lb, 'end') + L(x0 + A + D / 2 + 10, y0 - D / 2 + 6, ll, 'start'));
+}
+function figCyl(r, h, lr, lh) {
+  const s = sc(2 * r, h, 160, 140), R = r * s, H = h * s, ry = Math.max(10, R * 0.3), yT = CY - H / 2 + 2, yB = yT + H;
+  return svg(`<path d="M${CX - R} ${yT} V${yB} A${R} ${ry} 0 0 0 ${CX + R} ${yB} V${yT}" class="shape"/>` +
+    `<ellipse cx="${CX}" cy="${yT}" rx="${R}" ry="${ry}" class="shape"/>` +
+    `<path d="M${CX - R} ${yB} A${R} ${ry} 0 0 1 ${CX + R} ${yB}" class="thin"/>` +
+    `<line x1="${CX}" y1="${yT}" x2="${CX + R}" y2="${yT}" stroke="#3a4a5c" stroke-width="2.5"/><circle cx="${CX}" cy="${yT}" r="3" fill="#3a4a5c"/>` +
+    L(CX + R / 2, yT - ry - 10, lr) + L(CX + R + 10, (yT + yB) / 2, lh, 'start'));
+}
+
 /* ===================== Aufgaben-Bausteine ===================== */
 const num = (fig, q, ans, unit, sol, tol) => ({ type: 'num', fig, q, ans: r2(ans), unit, sol, tol: tol || 0.001 });
 const term = (fig, q, ans, sol) => ({ type: 'term', fig, q, ans, sol });
@@ -245,47 +274,53 @@ const pU = n => `Stelle den Umfang U ${n} als Term auf und fasse zusammen.`;
 const pA = n => `Stelle den Flächeninhalt A ${n} als Term auf und fasse zusammen.`;
 const cm = v => f(v) + ' cm';
 
-const TRIPLES = [[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17], [9, 12, 15], [12, 16, 20]];
-const HT = { 3: [[4, 5]], 4: [[3, 5]], 5: [[12, 13]], 6: [[8, 10]], 8: [[6, 10], [15, 17]], 12: [[5, 13], [9, 15], [16, 20]] };
+/* Pythagoreische Tripel (ganzzahlige rechtwinklige Dreiecke), Hypotenuse bis 30 */
+const TRIPLES = [];
+[[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [20, 21, 29]].forEach(([a, b, c]) => { for (let k = 1; k * c <= 30; k++) TRIPLES.push([k * a, k * b, k * c]); });
+/* HT[h] = Liste von [Abschnitt, schräge Seite] für Höhe h (Hypotenuse bis 20, damit die Figuren gut aussehen) */
+const HT = {};
+TRIPLES.filter(t => t[2] <= 20).forEach(([a, b, c]) => { (HT[a] = HT[a] || []).push([b, c]); (HT[b] = HT[b] || []).push([a, c]); });
+const PARA = TRIPLES.filter(t => t[2] <= 20).flatMap(([a, b, c]) => [[a, b, c], [b, a, c]]);
+const HAUS = TRIPLES.flatMap(([a, b, c]) => [[a, b, c], [b, a, c]]).filter(([half, hr]) => half <= 9 && hr <= 12);
 const circTol = a => Math.max(0.06, a * 0.003);
 
 /* ---- Grundlagen ---- */
 const N = {
   quadrat4() {
-    const a = rnd(1, 10);
+    const a = rnd(1, 20);
     return num(figSquare4(a), qU('des Quadrats'), 4 * a, 'cm', `U = ${a} + ${a} + ${a} + ${a} = ${4 * a} cm`);
   },
   rechteck4() {
-    const a = rnd(2, 10); let b = rnd(1, 8); while (b === a) b = rnd(1, 8);
+    const a = rnd(2, 15); let b = rnd(1, 12); while (b === a) b = rnd(1, 12);
     return num(figRect4(a, b), qU('des Rechtecks'), 2 * a + 2 * b, 'cm', `U = ${a} + ${b} + ${a} + ${b} = ${2 * a + 2 * b} cm`);
   },
   dreieck3() {
     let a, b, c;
-    do { a = rnd(3, 10); b = rnd(3, 10); c = rnd(4, 10); } while (a + b < c + 3 || a + c < b + 3 || b + c < a + 3);
+    do { a = rnd(3, 14); b = rnd(3, 14); c = rnd(4, 14); } while (a + b < c + 3 || a + c < b + 3 || b + c < a + 3);
     return num(figTriSides(a, b, c), qU('des Dreiecks'), a + b + c, 'cm', `U = ${c} + ${b} + ${a} = ${a + b + c} cm`);
   },
   zaehlen() {
-    const W = rnd(2, 6), H = rnd(2, 5), t = num(figGrid(W, H, false), 'Wie groß ist der Flächeninhalt A? Zähle die Kästchen.', W * H, 'cm²',
+    const W = rnd(2, 8), H = rnd(2, 6), t = num(figGrid(W, H, false), 'Wie groß ist der Flächeninhalt A? Zähle die Kästchen.', W * H, 'cm²',
       `${H} Reihen mit je ${W} Kästchen = ${W * H} Kästchen<br>A = ${W * H} cm²`);
     t.note = 'Jedes Kästchen ist 1 cm² groß.'; return t;
   },
   kaestchen() {
-    const W = rnd(3, 9), H = rnd(2, 6), t = num(figGrid(W, H, true), qA('des Rechtecks'), W * H, 'cm²',
+    const W = rnd(3, 10), H = rnd(2, 7), t = num(figGrid(W, H, true), qA('des Rechtecks'), W * H, 'cm²',
       `${H} Reihen mit je ${W} Kästchen<br>A = a · b = ${W} · ${H} = ${W * H} cm²`);
     t.note = 'Jedes Kästchen ist 1 cm² groß. Tipp: Reihen mal Kästchen pro Reihe.'; return t;
   },
   rtriGrid() {
-    let a, b; do { a = rnd(2, 8); b = rnd(2, 6); } while ((a * b) % 2);
+    let a, b; do { a = rnd(2, 10); b = rnd(2, 7); } while ((a * b) % 2);
     const t = num(figRTriGrid(a, b), qA('des Dreiecks'), a * b / 2, 'cm²', `Das Rechteck hat ${a} · ${b} = ${a * b} cm².<br>Das Dreieck ist die Hälfte: A = ${a * b} : 2 = ${a * b / 2} cm²`);
     t.note = 'Das Dreieck ist genau die Hälfte vom gestrichelten Rechteck.'; return t;
   },
   quadrat(k) {
-    const a = rnd(2, 12), fig = figSquare(a, `a = ${a} cm`);
+    const a = rnd(2, 20), fig = figSquare(a, `a = ${a} cm`);
     return k === 'U' ? num(fig, qU('des Quadrats'), 4 * a, 'cm', `U = 4 · a = 4 · ${a} = ${4 * a} cm`)
       : num(fig, qA('des Quadrats'), a * a, 'cm²', `A = a · a = ${a} · ${a} = ${a * a} cm²`);
   },
   rechteck(k) {
-    const a = rnd(2, 12); let b = rnd(2, 10); while (b === a) b = rnd(2, 10);
+    const a = rnd(2, 20); let b = rnd(2, 15); while (b === a) b = rnd(2, 15);
     const fig = figRect(a, b, `a = ${a} cm`, `b = ${b} cm`);
     return k === 'U' ? num(fig, qU('des Rechtecks'), 2 * a + 2 * b, 'cm', `U = 2 · a + 2 · b = 2 · ${a} + 2 · ${b} = ${2 * a} + ${2 * b} = ${2 * a + 2 * b} cm`)
       : num(fig, qA('des Rechtecks'), a * b, 'cm²', `A = a · b = ${a} · ${b} = ${a * b} cm²`);
@@ -303,20 +338,20 @@ const N = {
       : num(fig, qA('des Dreiecks'), g * h / 2, 'cm²', `A = g · h : 2 = ${g} · ${h} : 2 = ${g * h} : 2 = ${f(g * h / 2)} cm²`);
   },
   para(k) {
-    const [h, o, b] = pick([[4, 3, 5], [3, 4, 5], [8, 6, 10], [6, 8, 10], [12, 5, 13], [12, 9, 15], [15, 8, 17]]), a = rnd(4, 14);
+    const [h, o, b] = pick(PARA), a = rnd(4, 18);
     const fig = figPara(a, o, h, `a = ${a} cm`, `b = ${b} cm`, `h = ${h} cm`);
     return k === 'U' ? num(fig, qU('des Parallelogramms'), 2 * a + 2 * b, 'cm', `U = 2 · a + 2 · b = 2 · ${a} + 2 · ${b} = ${2 * a} + ${2 * b} = ${2 * a + 2 * b} cm`)
       : num(fig, qA('des Parallelogramms'), a * h, 'cm²', `A = a · h = ${a} · ${h} = ${a * h} cm²`);
   },
   trapez(k) {
-    const h = +pick(Object.keys(HT)), e1 = pick(HT[h]), e2 = pick(HT[h]), c = rnd(2, 10), a = c + e1[0] + e2[0];
+    const h = +pick(Object.keys(HT)), e1 = pick(HT[h]), e2 = pick(HT[h]), c = rnd(2, 12), a = c + e1[0] + e2[0];
     const d = e1[1], b = e2[1];
     const fig = figTrap(a, c, e1[0], h, `a = ${a} cm`, `b = ${b} cm`, `c = ${c} cm`, `d = ${d} cm`, `h = ${h} cm`);
     return k === 'U' ? num(fig, qU('des Trapezes'), a + b + c + d, 'cm', `U = a + b + c + d = ${a} + ${b} + ${c} + ${d} = ${a + b + c + d} cm`)
       : num(fig, qA('des Trapezes'), (a + c) * h / 2, 'cm²', `A = (a + c) · h : 2 = (${a} + ${c}) · ${h} : 2 = ${a + c} · ${h} : 2 = ${f((a + c) * h / 2)} cm²`);
   },
   kreis(k) {
-    const r = rnd(1, 10), useD = rnd(0, 2) === 0, fig = figCircle(useD, useD ? `d = ${2 * r} cm` : `r = ${r} cm`);
+    const r = rnd(1, 15), useD = rnd(0, 2) === 0, fig = figCircle(useD, useD ? `d = ${2 * r} cm` : `r = ${r} cm`);
     const pre = useD ? `r = d : 2 = ${2 * r} : 2 = ${r} cm<br>` : '';
     const note = 'Rechne mit π = 3,14 und runde auf zwei Nachkommastellen.';
     if (k === 'U') { const u = 2 * PI * r; const t = num(fig, qU('des Kreises'), u, 'cm', `${pre}U = 2 · π · r ≈ 2 · 3,14 · ${r} = ${f(u)} cm`, circTol(u)); t.note = note; return t; }
@@ -331,7 +366,7 @@ const P = {
       const a = lin(), ans = tMul(a, 4);
       return term(figSquare(5, `a = ${tStr(a)}`), pU('des Quadrats'), ans, `U = 4 · a = 4 · ${br(a)} = ${tStr(ans)}`);
     }
-    const m = rnd(1, 6), a = [0, m, 0], ans = [0, 0, m * m];
+    const m = rnd(1, 15), a = [0, m, 0], ans = [0, 0, m * m];
     return term(figSquare(5, `a = ${tStr(a)}`), pA('des Quadrats'), ans, `A = a · a = ${tStr(a)} · ${tStr(a)} = ${tStr(ans)}`);
   },
   rechteck(k) {
@@ -344,7 +379,7 @@ const P = {
       const n = rnd(2, 9), b = lin(), ans = tMul(b, n);
       return term(figRect(8, 5, `a = ${tStr(b)}`, `b = ${n}`), pA('des Rechtecks'), ans, `A = a · b = ${br(b)} · ${n} = ${tStr(ans)}`);
     }
-    const m = rnd(2, 6), n = rnd(1, 5), ans = [0, 0, m * n];
+    const m = rnd(2, 9), n = rnd(1, 7), ans = [0, 0, m * n];
     return term(figRect(8, 5, `a = ${m}x`, `b = ${tStr([0, n, 0])}`), pA('des Rechtecks'), ans, `A = a · b = ${m}x · ${tStr([0, n, 0])} = ${tStr(ans)}`);
   },
   rtri(k) {
@@ -373,7 +408,7 @@ const P = {
       return term(figPara(9, 3, 5, `a = ${tStr(a)}`, `b = ${tStr(b)}`, 'h'), pU('des Parallelogramms'), ans,
         `U = 2 · a + 2 · b = 2 · ${br(a)} + 2 · ${br(b)} = ${tStr(tMul(a, 2))} + ${tStr(tMul(b, 2))} = ${tStr(ans)}`);
     }
-    const a = lin(), h = rnd(2, 9), ans = tMul(a, h);
+    const a = lin(), h = rnd(2, 12), ans = tMul(a, h);
     return term(figPara(9, 3, 5, `a = ${tStr(a)}`, 'b', `h = ${h}`), pA('des Parallelogramms'), ans, `A = a · h = ${br(a)} · ${h} = ${tStr(ans)}`);
   },
   trapez(k) {
@@ -391,17 +426,17 @@ const P = {
 /* ---- Zusammengesetzte Figuren ---- */
 const Z = {
   lform(k) {
-    const W = rnd(8, 14), H = rnd(6, 12), w = rnd(2, W - 4), h = rnd(2, H - 4), fig = figL(W, H, w, h);
+    const W = rnd(8, 18), H = rnd(6, 15), w = rnd(2, W - 4), h = rnd(2, H - 4), fig = figL(W, H, w, h);
     return k === 'U' ? num(fig, qU('der Figur'), 2 * (W + H), 'cm', `U = alle Seiten addieren<br>U = ${W - w} + ${h} + ${w} + ${H - h} + ${W} + ${H} = ${2 * (W + H)} cm`)
       : num(fig, qA('der Figur'), W * H - w * h, 'cm²', `A = großes Rechteck − Ausschnitt<br>A = ${W} · ${H} − ${w} · ${h} = ${W * H} − ${w * h} = ${W * H - w * h} cm²`);
   },
   haus(k) {
-    const [half, hr, s] = pick([[3, 4, 5], [4, 3, 5], [6, 8, 10], [8, 6, 10], [5, 12, 13]]), W = 2 * half, H = rnd(4, 12), fig = figHouse(W, H, hr, s);
+    const [half, hr, s] = pick(HAUS), W = 2 * half, H = rnd(4, 15), fig = figHouse(W, H, hr, s);
     return k === 'U' ? num(fig, qU('des Hauses'), W + 2 * H + 2 * s, 'cm', `U = ${W} + ${H} + ${H} + ${s} + ${s} = ${W + 2 * H + 2 * s} cm<br>(Die gestrichelte Linie gehört nicht zum Umfang.)`)
       : num(fig, qA('des Hauses'), W * H + W * hr / 2, 'cm²', `A = Rechteck + Dreieck<br>A = ${W} · ${H} + ${W} · ${hr} : 2 = ${W * H} + ${W * hr / 2} = ${W * H + W * hr / 2} cm²`);
   },
   halbkreis(k) {
-    const b = 2 * rnd(1, 5), a = rnd(4, 14), r = b / 2, fig = figSemi(a, b);
+    const b = 2 * rnd(1, 8), a = rnd(4, 18), r = b / 2, fig = figSemi(a, b);
     const note = `Rechts ist ein Halbkreis mit dem Durchmesser ${b} cm. Rechne mit π = 3,14 und runde auf zwei Nachkommastellen.`;
     let t;
     if (k === 'U') { const u = 2 * a + b + PI * r; t = num(fig, qU('der Figur'), u, 'cm', `r = ${b} : 2 = ${r} cm<br>Halbkreisbogen = π · r ≈ 3,14 · ${r} = ${f(PI * r)} cm<br>U = ${a} + ${b} + ${a} + ${f(PI * r)} = ${f(u)} cm`, circTol(u)); }
@@ -409,9 +444,83 @@ const Z = {
     t.note = note; return t;
   },
   uform(k) {
-    const w = rnd(2, 6), T = rnd(2, 5), W = 2 * T + w, H = rnd(5, 11), h = rnd(2, H - 3), fig = figU(W, H, w, h, T);
+    const w = rnd(2, 8), T = rnd(2, 6), W = 2 * T + w, H = rnd(5, 14), h = rnd(2, H - 3), fig = figU(W, H, w, h, T);
     return k === 'U' ? num(fig, qU('der Figur'), 2 * W + 2 * H + 2 * h, 'cm', `U = alle Seiten addieren (beide Seiten im Ausschnitt sind ${h} cm lang)<br>U = ${T} + ${h} + ${w} + ${h} + ${T} + ${H} + ${W} + ${H} = ${2 * W + 2 * H + 2 * h} cm`)
       : num(fig, qA('der Figur'), W * H - w * h, 'cm²', `A = großes Rechteck − Ausschnitt<br>A = ${W} · ${H} − ${w} · ${h} = ${W * H} − ${w * h} = ${W * H - w * h} cm²`);
+  }
+};
+
+/* ---- Experte (MSA-Niveau) ---- */
+const xNum = (fig, q, ans, unit, sol, lhs, tol, note) => { const t = num(fig, q, ans, unit, sol, tol); t.lhs = lhs; if (note) t.note = note; return t; };
+const RND2 = 'Runde auf zwei Nachkommastellen.';
+const X = {
+  hyp() {
+    if (rnd(0, 1)) {
+      let [a, b, c] = pick(TRIPLES); if (rnd(0, 1)) [a, b] = [b, a];
+      return xNum(figRTri(a, b, `a = ${a} cm`, `b = ${b} cm`, 'c = ?'), 'Berechne die längste Seite c (Hypotenuse).', c, 'cm',
+        `c² = a² + b² = ${a}² + ${b}² = ${a * a} + ${b * b} = ${c * c}<br>c = √${c * c} = ${c} cm`, 'c =');
+    }
+    const a = rnd(2, 12), b = rnd(2, 12), cc = a * a + b * b, c = Math.sqrt(cc);
+    return xNum(figRTri(a, b, `a = ${a} cm`, `b = ${b} cm`, 'c = ?'), 'Berechne die längste Seite c (Hypotenuse).', c, 'cm',
+      `c² = a² + b² = ${a}² + ${b}² = ${a * a} + ${b * b} = ${cc}<br>c = √${cc} ≈ ${f(c)} cm`, 'c =', 0.02, RND2);
+  },
+  kath() {
+    if (rnd(0, 1)) {
+      let [a, b, c] = pick(TRIPLES); if (rnd(0, 1)) [a, b] = [b, a];
+      return xNum(figRTri(a, b, `a = ${a} cm`, 'b = ?', `c = ${c} cm`), 'Berechne die fehlende Seite b.', b, 'cm',
+        `b² = c² − a² = ${c}² − ${a}² = ${c * c} − ${a * a} = ${b * b}<br>b = √${b * b} = ${b} cm`, 'b =');
+    }
+    const a = rnd(2, 12), c = rnd(a + 1, a + 8), bb = c * c - a * a, b = Math.sqrt(bb);
+    return xNum(figRTri(a, b, `a = ${a} cm`, 'b = ?', `c = ${c} cm`), 'Berechne die fehlende Seite b.', b, 'cm',
+      `b² = c² − a² = ${c}² − ${a}² = ${c * c} − ${a * a} = ${bb}<br>b = √${bb} ≈ ${f(b)} cm`, 'b =', 0.02, RND2);
+  },
+  quadratRueck() {
+    const a = rnd(2, 25), U = 4 * a;
+    return xNum(figSquare(a, 'a = ?'), `Ein Quadrat hat den Umfang U = ${U} cm. Wie lang ist eine Seite a?`, a, 'cm', `U = 4 · a, also a = U : 4 = ${U} : 4 = ${a} cm`, 'a =');
+  },
+  rechteckRueckU() {
+    const a = rnd(3, 20); let b = rnd(2, 15); while (b === a) b = rnd(2, 15); const U = 2 * a + 2 * b;
+    return xNum(figRect(a, b, `a = ${a} cm`, 'b = ?'), `Ein Rechteck hat den Umfang U = ${U} cm. Berechne die Seite b.`, b, 'cm',
+      `2 · b = U − 2 · a = ${U} − ${2 * a} = ${2 * b}<br>b = ${2 * b} : 2 = ${b} cm`, 'b =');
+  },
+  kreisRueck() {
+    const r = rnd(1, 20), U = r2(2 * PI * r);
+    return xNum(figCircle(false, 'r = ?'), `Ein Kreis hat den Umfang U = ${f(U)} cm. Berechne den Radius r.`, r, 'cm',
+      `U = 2 · π · r, also r = U : (2 · 3,14) = ${f(U)} : ${f(2 * PI)} = ${r} cm`, 'r =', 0.02, 'Rechne mit π = 3,14.');
+  },
+  rechteckRueckA() {
+    const a = rnd(2, 15); let b = rnd(2, 15); while (b === a) b = rnd(2, 15); const A = a * b;
+    return xNum(figRect(a, b, `a = ${a} cm`, 'b = ?'), `Ein Rechteck hat den Flächeninhalt A = ${A} cm². Berechne die Seite b.`, b, 'cm',
+      `A = a · b, also b = A : a = ${A} : ${a} = ${b} cm`, 'b =');
+  },
+  wuerfel() {
+    const a = rnd(2, 12);
+    if (rnd(0, 1)) return xNum(figBox(a, a, a, `a = ${a} cm`, `a = ${a} cm`, `a = ${a} cm`), 'Berechne das Volumen V des Würfels.', a ** 3, 'cm³', `V = a · a · a = ${a} · ${a} · ${a} = ${a ** 3} cm³`, 'V =');
+    return xNum(figBox(a, a, a, `a = ${a} cm`, `a = ${a} cm`, `a = ${a} cm`), 'Berechne den Oberflächeninhalt O des Würfels.', 6 * a * a, 'cm²', `O = 6 · a · a = 6 · ${a} · ${a} = ${6 * a * a} cm²`, 'O =');
+  },
+  quaderV() {
+    const a = rnd(2, 15), b = rnd(2, 12), c = rnd(2, 12);
+    return xNum(figBox(a, b, c, `a = ${a} cm`, `b = ${b} cm`, `c = ${c} cm`), 'Berechne das Volumen V des Quaders.', a * b * c, 'cm³', `V = a · b · c = ${a} · ${b} · ${c} = ${a * b * c} cm³`, 'V =');
+  },
+  quaderO() {
+    const a = rnd(2, 12), b = rnd(2, 10), c = rnd(2, 10), O = 2 * (a * b + a * c + b * c);
+    return xNum(figBox(a, b, c, `a = ${a} cm`, `b = ${b} cm`, `c = ${c} cm`), 'Berechne den Oberflächeninhalt O des Quaders.', O, 'cm²',
+      `O = 2 · a · b + 2 · a · c + 2 · b · c<br>O = 2 · ${a * b} + 2 · ${a * c} + 2 · ${b * c} = ${2 * a * b} + ${2 * a * c} + ${2 * b * c} = ${O} cm²`, 'O =');
+  },
+  prisma() {
+    let a = rnd(2, 12), b = rnd(2, 10); while ((a * b) % 2) b = rnd(2, 10); const l = rnd(3, 15), G = a * b / 2;
+    return xNum(figPrism(a, b, l, `a = ${a} cm`, `b = ${b} cm`, `l = ${l} cm`), 'Berechne das Volumen V des Prismas.', G * l, 'cm³',
+      `Grundfläche G = a · b : 2 = ${a} · ${b} : 2 = ${G} cm²<br>V = G · l = ${G} · ${l} = ${G * l} cm³`, 'V =', 0, 'Die Grundfläche ist ein rechtwinkliges Dreieck.');
+  },
+  zylV() {
+    const r = rnd(1, 10), h = rnd(2, 15), G = PI * r * r, V = G * h, useD = rnd(0, 2) === 0;
+    return xNum(figCyl(r, h, useD ? `d = ${2 * r} cm` : `r = ${r} cm`, `h = ${h} cm`), 'Berechne das Volumen V des Zylinders.', V, 'cm³',
+      `${useD ? `r = ${2 * r} : 2 = ${r} cm<br>` : ''}G = π · r · r ≈ 3,14 · ${r} · ${r} = ${f(G)} cm²<br>V = G · h = ${f(G)} · ${h} = ${f(V)} cm³`, 'V =', circTol(V), 'Rechne mit π = 3,14 und runde auf zwei Nachkommastellen.');
+  },
+  zylO() {
+    const r = rnd(1, 10), h = rnd(2, 15), G = PI * r * r, M = 2 * PI * r * h, O = 2 * G + M;
+    return xNum(figCyl(r, h, `r = ${r} cm`, `h = ${h} cm`), 'Berechne den Oberflächeninhalt O des Zylinders.', O, 'cm²',
+      `2 Kreise: 2 · 3,14 · ${r} · ${r} = ${f(2 * G)} cm²<br>Mantel: 2 · 3,14 · ${r} · ${h} = ${f(M)} cm²<br>O = ${f(2 * G)} + ${f(M)} = ${f(O)} cm²`, 'O =', circTol(O), 'Rechne mit π = 3,14 und runde auf zwei Nachkommastellen.');
   }
 };
 
@@ -450,6 +559,24 @@ const MODES = {
     { name: 'Parallelogramm', info: { U: 'U = 2 · a + 2 · b' + TT, A: 'A = a · h<br>Klammer ausmultiplizieren, z. B. 4 · (x + 2) = 4x + 8.' }, gen: P.para },
     { name: 'Trapez', info: { U: 'U = a + b + c + d' + TT, A: 'A = (a + c) · h : 2<br>Erst a + c zusammenfassen, dann · h und : 2.' }, gen: P.trapez }
   ]},
+  experte: { name: 'Experte', levels: {
+    U: [
+      { name: 'Pythagoras: längste Seite', desc: 'c aus a und b', info: { U: 'Satz des Pythagoras: a² + b² = c²<br>c = √(a² + b²). c liegt gegenüber vom rechten Winkel.' }, gen: X.hyp },
+      { name: 'Pythagoras: kurze Seite', desc: 'b aus a und c', info: { U: 'b² = c² − a²<br>b = √(c² − a²)' }, gen: X.kath },
+      { name: 'Quadrat rückwärts', desc: 'Seite aus dem Umfang', info: { U: 'U = 4 · a, also a = U : 4' }, gen: X.quadratRueck },
+      { name: 'Rechteck rückwärts', desc: 'Seite aus dem Umfang', info: { U: 'U = 2 · a + 2 · b<br>Zieh 2 · a ab und teile durch 2.' }, gen: X.rechteckRueckU },
+      { name: 'Kreis rückwärts', desc: 'Radius aus dem Umfang', info: { U: 'U = 2 · π · r, also r = U : (2 · 3,14)' }, gen: X.kreisRueck }
+    ],
+    A: [
+      { name: 'Rechteck rückwärts', desc: 'Seite aus der Fläche', info: { A: 'A = a · b, also b = A : a' }, gen: X.rechteckRueckA },
+      { name: 'Würfel', desc: 'Volumen und Oberfläche', info: { A: 'V = a · a · a (in cm³)<br>O = 6 · a · a (in cm²)' }, gen: X.wuerfel },
+      { name: 'Quader', desc: 'Volumen', info: { A: 'V = a · b · c (in cm³)' }, gen: X.quaderV },
+      { name: 'Quader', desc: 'Oberfläche', info: { A: 'Der Quader hat 6 Flächen, je 2 sind gleich:<br>O = 2 · a · b + 2 · a · c + 2 · b · c' }, gen: X.quaderO },
+      { name: 'Dreiecks-Prisma', desc: 'Volumen', info: { A: 'V = G · l<br>Grundfläche G = a · b : 2 (Dreieck)' }, gen: X.prisma },
+      { name: 'Zylinder', desc: 'Volumen', info: { A: 'V = π · r · r · h (π ≈ 3,14; r = d : 2)' }, gen: X.zylV },
+      { name: 'Zylinder', desc: 'Oberfläche', info: { A: 'O = 2 Kreise + Mantel<br>O = 2 · π · r · r + 2 · π · r · h' }, gen: X.zylO }
+    ]
+  }},
   zusammen: { name: 'Zusammengesetzt', levels: [
     { name: 'L-Form', info: { U: 'Addiere alle Außenseiten der Figur.', A: 'Großes Rechteck minus Ausschnitt (oder in zwei Rechtecke zerlegen).' }, gen: Z.lform },
     { name: 'Haus', info: { U: 'Addiere nur die Außenseiten – die gestrichelte Linie zählt nicht.', A: 'Rechteck + Dreieck (Dreieck: g · h : 2).' }, gen: Z.haus },
@@ -462,9 +589,36 @@ const LV = m => (Array.isArray(MODES[m].levels) ? MODES[m].levels : MODES[m].lev
 
 /* ===================== Speicher ===================== */
 const KEY = 'figurenSprint_v3';
-let save = { all: false };
+let save = { all: false, recent: {} };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) save = Object.assign(save, s); } catch (e) {}
-const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+if (!save.recent) save.recent = {};
+let storeOk = true;
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); storeOk = true; } catch (e) { storeOk = false; } };
+/* Browser bitten, die Daten nicht automatisch zu löschen */
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+
+/* ---- Speichercode: Sterne aller Level als kurzer Code (für Gerätewechsel oder gelöschten Browser) ---- */
+const ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const levelsOf = (m, t) => (Array.isArray(MODES[m].levels) ? MODES[m].levels : MODES[m].levels[t]);
+const SLOTS = () => ['normal', 'profi', 'zusammen', 'experte'].flatMap(m => ['U', 'A'].flatMap(t => levelsOf(m, t).map((_, i) => [m + t, i])));
+function makeCode() {
+  const bits = SLOTS().map(([k, i]) => ((save[k] || [])[i] || 0).toString(2).padStart(2, '0')).join('');
+  let out = '', sum = 0;
+  for (let i = 0; i < bits.length; i += 5) { const v = parseInt(bits.slice(i, i + 5).padEnd(5, '0'), 2); sum += v * (i / 5 + 1); out += ABC[v]; }
+  out = 'A' + out + ABC[sum % 32];
+  return out.match(/.{1,4}/g).join('-');
+}
+function readCode(raw) {
+  const c = raw.toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, '');
+  const slots = SLOTS(), n = Math.ceil(slots.length * 2 / 5);
+  if (c.length !== n + 2 || c[0] !== 'A') return null;
+  let bits = '', sum = 0;
+  for (let i = 0; i < n; i++) { const v = ABC.indexOf(c[i + 1]); if (v < 0) return null; sum += v * (i + 1); bits += v.toString(2).padStart(5, '0'); }
+  if (ABC[sum % 32] !== c[n + 1]) return null;
+  return slots.map(([k, i], j) => [k, i, parseInt(bits.substr(j * 2, 2), 2)]);
+}
+/* Kurzer Fingerabdruck einer Aufgabe, um Wiederholungen zu erkennen */
+const hash = str => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const stars = (m, i) => (save[m + topic] || [])[i] || 0;
 const unlocked = (m, i) => save.all || i === 0 || stars(m, i - 1) >= 1;
 
@@ -482,30 +636,75 @@ function home() {
   const M = MODES[mode];
   app.innerHTML = `<h1 onclick="titleTap()">📐 Figuren-Sprint</h1><p class="sub">Umfang und Flächeninhalt</p>
   <div class="topics">
-    <button class="topic ${topic === 'U' ? 'on' : ''}" onclick="setTopic('U')"><span>⬚</span>Umfang<small>einmal um die Figur herum</small></button>
-    <button class="topic ${topic === 'A' ? 'on' : ''}" onclick="setTopic('A')"><span>■</span>Flächeninhalt<small>wie viel Fläche drin ist</small></button>
+    <button class="topic ${topic === 'U' ? 'on' : ''}" onclick="setTopic('U')"><span>⬚</span>${mode === 'experte' ? 'Längen<small>Pythagoras und rückwärts rechnen</small>' : 'Umfang<small>einmal um die Figur herum</small>'}</button>
+    <button class="topic ${topic === 'A' ? 'on' : ''}" onclick="setTopic('A')"><span>■</span>${mode === 'experte' ? 'Flächen & Körper<small>Volumen und Oberfläche</small>' : 'Flächeninhalt<small>wie viel Fläche drin ist</small>'}</button>
   </div>
   <div class="modes">
     <button class="mode ${mode === 'normal' ? 'on' : ''}" onclick="setMode('normal')">Grundlagen<small>mit Zahlen</small></button>
     <button class="mode ${mode === 'profi' ? 'on' : ''}" onclick="setMode('profi')">Profi<small>mit Termen</small></button>
     <button class="mode ${mode === 'zusammen' ? 'on' : ''}" onclick="setMode('zusammen')">Zusammen&shy;gesetzt<small>Figuren kombinieren</small></button>
+    <button class="mode exp ${mode === 'experte' ? 'on' : ''}" onclick="setMode('experte')">🏆 Experte<small>für Profis: Pythagoras & Körper</small></button>
   </div>
   <p class="sub" style="margin:0 0 10px">Je 10 Aufgaben · ab 7 richtigen wird das nächste Level frei</p>
   <div class="levels">${LV(mode).map((l, i) => {
-    const u = unlocked(mode, i), s = stars(mode, i);
+    const u = unlocked(mode, i), s = stars(mode, i), r = save.run, cont = u && r && r.key === runKey(i) && r.i < 10 && r.i > 0;
     return `<button class="lvl ${u ? '' : 'locked'}" onclick="${u ? `start(${i})` : `toast('Schaffe erst die Figur davor!')`}">
-      <span class="n">${u ? i + 1 : '🔒'}</span><span>${l.name}<small>${l.desc || '10 Aufgaben'}</small></span>
+      <span class="n">${u ? i + 1 : '🔒'}</span><span>${l.name}<small>${cont ? `▶ Weiter bei Aufgabe ${r.i + 1} von 10` : (l.desc || '10 Aufgaben')}</small></span>
       <span class="stars">${'★'.repeat(s)}${'☆'.repeat(3 - s)}</span></button>`;
-  }).join('')}</div>`;
+  }).join('')}</div>
+  <button class="btn sec" style="width:100%;margin-top:16px" onclick="codeScreen()">💾 Speichercode</button>
+  ${storeOk ? '' : '<p class="note" style="margin-top:8px">Achtung: Dieser Browser speichert gerade nichts (privater Modus?). Nutze den Speichercode.</p>'}`;
+}
+function codeScreen() {
+  app.innerHTML = `<div class="top"><button class="back" onclick="home()">‹ Zurück</button><div class="ttl">Speichercode</div></div>
+  <div class="card">
+    <p style="margin-top:0">Deine Sterne werden automatisch auf diesem Gerät gespeichert. Wenn du ein anderes Gerät benutzt oder der Browser gelöscht wurde, gib hier deinen Code ein.</p>
+    <p class="q" style="text-align:center;letter-spacing:1px">${makeCode()}</p>
+    <p class="note" style="text-align:center">Schreib diesen Code in dein Heft.</p>
+    <div class="row"><input id="code" placeholder="Code eingeben" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+    <div class="actions"><button class="btn go" onclick="loadCode()">Code laden</button></div>
+    <div class="fb" id="fb"></div>
+  </div>`;
+}
+function loadCode() {
+  const d = readCode(document.getElementById('code').value);
+  if (!d) return fb('Dieser Code stimmt nicht. Prüfe jeden Buchstaben noch einmal.', 'bad');
+  /* zusammenführen: es gehen nie Sterne verloren */
+  d.forEach(([k, i, v]) => { const a = (save[k] = save[k] || []); a[i] = Math.max(a[i] || 0, v); });
+  store(); toast('Sterne geladen!'); home();
 }
 function setMode(m) { mode = m; home(); }
 function setTopic(t) { topic = t; home(); }
 
-function start(li) {
-  const lv = LV(mode)[li];
-  const kinds = Array(10).fill(topic);
-  st = { li, lv, tasks: kinds.map(k => lv.gen(k)), i: 0, tries: 0, solved: 0, first: 0, streak: 0, wait: false };
+function makeTasks(lv, rk) {
+  const recent = save.recent[rk] || [], used = new Set(), tasks = [];
+  for (let n = 0; n < 10; n++) {
+    let t, h;
+    /* erst eine Aufgabe suchen, die weder in dieser noch in den letzten Runden vorkam, sonst wenigstens nicht in dieser Runde */
+    for (let tries = 0; tries < 120; tries++) {
+      t = lv.gen(topic); h = hash(t.q + t.fig);
+      if (!used.has(h) && (tries >= 60 || !recent.includes(h))) break;
+    }
+    used.add(h); tasks.push(t);
+  }
+  save.recent[rk] = recent.concat([...used]).slice(-30);
+  return tasks;
+}
+const runKey = li => mode + topic + li;
+function start(li, fresh) {
+  const lv = LV(mode)[li], rk = runKey(li), r = save.run;
+  if (!fresh && r && r.key === rk && r.i < 10) {
+    st = Object.assign({ li, lv, tries: 0, wait: false }, r);
+  } else {
+    st = { li, lv, tasks: makeTasks(lv, rk), i: 0, tries: 0, solved: 0, first: 0, streak: 0, wait: false };
+    saveRun();
+  }
   show();
+}
+/* Stand nach jeder Aufgabe speichern, damit nichts verloren geht */
+function saveRun() {
+  save.run = { key: runKey(st.li), tasks: st.tasks, i: st.i, solved: st.solved, first: st.first, streak: st.streak };
+  store();
 }
 
 function show() {
@@ -518,7 +717,7 @@ function show() {
     <div class="card">
       <div class="q">${t.q}</div>${t.note ? `<div class="note">${t.note}</div>` : ''}
       ${t.fig}
-      <div class="row"><span class="unit">${t.unit === 'cm²' ? 'A =' : t.unit === 'cm' ? 'U =' : (t.q.includes('Umfang') ? 'U =' : 'A =')}</span>
+      <div class="row"><span class="unit">${t.lhs ? t.lhs : t.unit === 'cm²' ? 'A =' : t.unit === 'cm' ? 'U =' : (t.q.includes('Umfang') ? 'U =' : 'A =')}</span>
         <input id="inp" ${isTerm ? 'inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="z. B. 6x + 8"' : 'inputmode="decimal" placeholder="Ergebnis"'}>
 </div>
       ${isTerm ? '' : `<div class="units"><span>Einheit:</span>${['cm', 'cm²', 'cm³'].map(u => `<button class="ub" data-u="${u}" onclick="setUnit('${u}')">${u}</button>`).join('')}</div>`}
@@ -546,7 +745,7 @@ function check() {
     if (!st.unit) return fb('Tippe noch die richtige Einheit an: cm, cm² oder cm³.', 'info');
     const numOk = Math.abs(v - t.ans) <= t.tol, unitOk = st.unit === t.unit;
     ok = numOk && unitOk;
-    if (!ok && numOk) t.why = 'Die Zahl stimmt, aber die Einheit nicht! ' + (t.unit === 'cm' ? 'Der Umfang ist eine Länge → cm.' : 'Eine Fläche hat immer „hoch 2“ → cm².');
+    if (!ok && numOk) t.why = 'Die Zahl stimmt, aber die Einheit nicht! ' + (t.unit === 'cm' ? 'Gesucht ist eine Länge → cm.' : t.unit === 'cm³' ? 'Ein Volumen hat immer „hoch 3“ → cm³.' : 'Eine Fläche hat immer „hoch 2“ → cm².');
     else t.why = '';
   } else {
     const p = parseTerm(raw);
@@ -569,24 +768,26 @@ function check() {
 }
 function done() {
   st.wait = true;
+  st.i++; saveRun(); st.i--;
   const b = document.getElementById('go'); b.textContent = st.i === 9 ? 'Ergebnis' : 'Weiter ›'; b.className = 'btn go';
   document.querySelector('.bar i').style.width = (st.i + 1) * 10 + '%';
 }
-function next() { st.i++; st.i >= 10 ? result() : show(); }
+function next() { st.i++; if (st.i >= 10) result(); else { saveRun(); show(); } }
 
 function result() {
   const s = st.solved >= 7 ? (st.first === 10 ? 3 : st.solved >= 9 ? 2 : 1) : 0;
   const L0 = LV(mode), before = stars(mode, st.li);
-  (save[mode + topic] = save[mode + topic] || [])[st.li] = Math.max(before, s); store();
+  (save[mode + topic] = save[mode + topic] || [])[st.li] = Math.max(before, s); save.run = null; store();
   const hasNext = st.li + 1 < L0.length, nowOpen = hasNext && unlocked(mode, st.li + 1);
   app.innerHTML = `<div class="card res">
     <div class="big">${'★'.repeat(s)}${'☆'.repeat(3 - s)}</div>
     <h2>${s ? (s === 3 ? 'Perfekt!' : 'Geschafft!') : 'Fast!'}</h2>
     <p style="font-size:18px">Du hast <b>${st.solved} von 10</b> Aufgaben gelöst${st.first ? `, davon ${st.first} beim ersten Versuch` : ''}.</p>
     ${s ? (hasNext && before === 0 ? `<p>🔓 <b>${L0[st.li + 1].name}</b> ist jetzt freigeschaltet!</p>` : '') : '<p>Ab 7 richtigen Aufgaben geht es zur nächsten Figur. Du schaffst das!</p>'}
-    ${nowOpen ? `<button class="btn go" onclick="start(${st.li + 1})">Weiter: ${L0[st.li + 1].name} ›</button>` : ''}
-    <button class="btn" onclick="start(${st.li})">Nochmal üben</button>
-    <button class="btn sec" style="width:100%" onclick="home()">Zur Übersicht</button></div>`;
+    ${nowOpen ? `<button class="btn go" onclick="start(${st.li + 1}, true)">Weiter: ${L0[st.li + 1].name} ›</button>` : ''}
+    <button class="btn" onclick="start(${st.li}, true)">Nochmal üben</button>
+    <button class="btn sec" style="width:100%" onclick="home()">Zur Übersicht</button>
+    ${s ? `<p class="note" style="margin-top:14px">Dein Speichercode: <b>${makeCode()}</b><br>Schreib ihn ins Heft. Damit holst du deine Sterne auf jedes Gerät zurück.</p>` : ''}</div>`;
 }
 
 home();
